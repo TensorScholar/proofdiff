@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0",
+  "phase": "8B",
+  "gate": "D",
+  "subgate": "D2a-observation",
+  "observation_status": "unobserved",
+  "source_of_truth_issue": "https://github.com/TensorScholar/proofdiff/issues/18",
+  "historical_candidate_invocation_count": 0,
+  "expected_frozen_inputs": {
+    "d1_workflow_run_id": 33896967976,
+    "d1_artifact_id": 9946174613,
+    "d1_outer_sha256": "94a95e98e9faf2e8619ea521ac0b606d7303fc36840676cdbe489b0732f08440",
+    "input_manifest_digest": "79acf5265bf9ddd461379db1c12491d53811ad822ef25849b2443f7323ad3cc0",
+    "candidate_payload_bundle_digest": "854ff2e2097673972c12a4ea57c49d00941af8591349961fb6fa05263ff8dc5c",
+    "expected_output_count": 46,
+    "candidate_blob_sha": "c4668c5fb3e2e4f299d5d6a3b3adb0accbe68817",
+    "blind_runner_blob_sha": "6ca737c4fcd7a755e6e1d67b8b483e4e65f50a2b",
+    "d2a_sealer_blob_sha": "62833c69ee3bda3a0a3b822749adcd2a14e130b0"
+  },
+  "observed_execution": {
+    "d2a_workflow_run_id": null,
+    "run_attempt": null,
+    "execution_head_sha": null,
+    "artifact_id": null,
+    "artifact_name": null,
+    "artifact_outer_sha256": null,
+    "output_count": null,
+    "output_bundle_digest": null,
+    "commitment_digest": null,
+    "started_at": null,
+    "completed_at": null
+  },
+  "post_observation_mutation_contract": {
+    "state_transition": "unobserved_to_sealed_once",
+    "mutable_paths": [
+      "$.observation_status",
+      "$.historical_candidate_invocation_count",
+      "$.observed_execution.d2a_workflow_run_id",
+      "$.observed_execution.run_attempt",
+      "$.observed_execution.execution_head_sha",
+      "$.observed_execution.artifact_id",
+      "$.observed_execution.artifact_name",
+      "$.observed_execution.artifact_outer_sha256",
+      "$.observed_execution.output_count",
+      "$.observed_execution.output_bundle_digest",
+      "$.observed_execution.commitment_digest",
+      "$.observed_execution.started_at",
+      "$.observed_execution.completed_at"
+    ],
+    "raw_candidate_output_inspection_before_D2b": false,
+    "artifact_archive_extraction_before_D2b": false,
+    "outer_archive_hashing_before_D2b": true,
+    "workflow_log_commitment_metadata_read_before_D2b": true,
+    "candidate_or_protocol_tuning_after_invocation": "invalid_experiment"
+  },
+  "next_gate": {
+    "id": "D2b-unblind-scoring",
+    "state": "blocked",
+    "condition": "D2a must be separately authorized after D2b scorer freeze; one blind D2a attempt must then produce a sealed commitment and this registry may be populated only through its preregistered state-only field allowlist."
+  }
+}
