@@ -8,7 +8,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from benchmarks.phase8b import d2_blind_runner as d2
 
 ROOT = Path(__file__).resolve().parents[1]
