@@ -24,7 +24,7 @@
     "blind_runner": {
       "id": "phase8b_d2_blind_runner_v1",
       "path": "benchmarks/phase8b/d2_blind_runner.py",
-      "git_blob_sha": "630e9a78c1a93f04655ae444d6a388658a1054cd"
+      "git_blob_sha": "6ca737c4fcd7a755e6e1d67b8b483e4e65f50a2b"
     }
   },
   "blind_candidate_contract": {
