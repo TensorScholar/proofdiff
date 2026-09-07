@@ -177,7 +177,7 @@ def test_frozen_candidate_has_no_io_or_dynamic_execution_affordances() -> None:
         "tempfile",
         "urllib",
     }
-    forbidden_calls = {"open", "eval", "exec", "compile", "input"}
+    forbidden_calls = {"open", "eval", "exec", "compile", "input", "Path"}
     allowed_import_roots = {
         "ast",
         "collections",
@@ -190,19 +190,21 @@ def test_frozen_candidate_has_no_io_or_dynamic_execution_affordances() -> None:
     }
 
     observed_roots: set[str] = set()
+    pathlib_names: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             observed_roots.update(alias.name.split(".", 1)[0] for alias in node.names)
         elif isinstance(node, ast.ImportFrom) and node.module:
             observed_roots.add(node.module.split(".", 1)[0])
+            if node.module == "pathlib":
+                pathlib_names.update(alias.name for alias in node.names)
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             assert node.func.id not in forbidden_calls
 
     assert not (observed_roots & forbidden_import_roots)
     assert observed_roots <= allowed_import_roots
-    source = CANDIDATE_PATH.read_text(encoding="utf-8")
-    assert "Path(" not in source
-    assert "PurePosixPath(" in source
+    assert "Path" not in pathlib_names
+    assert "PurePosixPath" in pathlib_names
 
 
 def test_blind_runner_does_not_import_evaluator_or_frozen_holdout_modules() -> None:
