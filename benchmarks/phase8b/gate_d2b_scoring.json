@@ -1,0 +1,152 @@
+{
+  "schema_version": "1.0",
+  "phase": "8B",
+  "gate": "D",
+  "subgate": "D2b-scoring",
+  "scoring_status": "draft",
+  "source_of_truth_issue": "https://github.com/TensorScholar/proofdiff/issues/18",
+  "base_main_sha": "165937ad4598abe05c8d24c9b53c7b2091af110c",
+  "historical_candidate_observation_state_at_scoring_preregistration": "unobserved",
+  "d2b_unblind_authorized": false,
+  "preflight_data_source": "synthetic_only",
+  "frozen_dependencies": {
+    "corpus": {
+      "path": "benchmarks/phase8b/corpus.json",
+      "git_blob_sha": "8bcaa8577f1c656b16dfd3e2ab51ba119dabce7b"
+    },
+    "gate_b": {
+      "path": "benchmarks/phase8b/gate_b.json",
+      "git_blob_sha": "c05cca3e51a0bb6ef1cf3c44ebf12cf66daedc72"
+    },
+    "gate_d": {
+      "path": "benchmarks/phase8b/gate_d.json",
+      "git_blob_sha": "8f9d9fc460535551c90e8de0ec2d016d00786abf"
+    },
+    "gate_d1": {
+      "path": "benchmarks/phase8b/gate_d1.json",
+      "git_blob_sha": "0c735768286c8e07a6907391cd2bfc033319f5e8"
+    },
+    "d2_preflight": {
+      "path": "benchmarks/phase8b/gate_d2_preflight.json",
+      "git_blob_sha": "9ece629cbd2c2afbd9744056924795faf8878e90"
+    },
+    "candidate": {
+      "path": "benchmarks/phase8b/big_candidate.py",
+      "git_blob_sha": "c4668c5fb3e2e4f299d5d6a3b3adb0accbe68817"
+    },
+    "blind_runner": {
+      "path": "benchmarks/phase8b/d2_blind_runner.py",
+      "git_blob_sha": "6ca737c4fcd7a755e6e1d67b8b483e4e65f50a2b"
+    },
+    "d2a_sealer": {
+      "path": "benchmarks/phase8b/d2a_seal_outputs.py",
+      "git_blob_sha": "62833c69ee3bda3a0a3b822749adcd2a14e130b0"
+    },
+    "d2b_scorer": {
+      "path": "benchmarks/phase8b/d2b_score.py",
+      "git_blob_sha": "1579484905d07470b070527c26f1ae27dd3bf9e8"
+    },
+    "d2b_workflow": {
+      "path": ".github/workflows/phase8b-gate-d2b.yml",
+      "git_blob_sha": "b69e77571f8eeb81ddb156ce9101486c96a5f385"
+    }
+  },
+  "pre_observation_registry": {
+    "path": "benchmarks/phase8b/gate_d2a_observation.json",
+    "git_blob_sha_at_preregistration": "e3e596e4451766f496e39265a28b4f4a3fc08e53",
+    "status": "unobserved",
+    "future_mutation": "only_the_preregistered_state_only_allowlist_may_change_after_D2a"
+  },
+  "unblind_boundary": {
+    "D2a_output_commitment_required_before_ground_truth_join": true,
+    "D2a_outer_archive_sha_required_before_extraction": true,
+    "raw_candidate_output_inspection_before_D2b": false,
+    "candidate_output_replacement": false,
+    "ground_truth_source": "frozen_harness_derive_ground_truth_from_frozen_corpus",
+    "threshold_override": false,
+    "baseline_redesign": false
+  },
+  "experimental_units": {
+    "total_case_direction_units": 46,
+    "headline_qualified_historical_units": 40,
+    "control_units": 6,
+    "headline_arm": "qualified_historical",
+    "controls_in_headline": false,
+    "directions": ["forward", "reverse"],
+    "unit": "case_direction"
+  },
+  "scoring_semantics": {
+    "source": "frozen_gate_b_and_gate_d_only",
+    "case_excess_selection": "cardinality(selected_ids_minus_ground_truth_ids)",
+    "family_excess_selection": "mean_case_excess_within_family_over_headline_case_direction_units",
+    "family_balanced_excess_selection": "mean_of_family_excess_values",
+    "repository_excess_selection": "mean_case_excess_within_repository_over_headline_case_direction_units",
+    "headline_excess_reduction": "if_static_excess_positive_then_1_minus_candidate_over_static_else_zero",
+    "zero_static_excess_policy": "differentiation_cannot_pass_from_headline_reduction",
+    "critical_recall": "selected_ground_truth_occurrences_over_all_ground_truth_occurrences_on_critical_headline_units",
+    "high_critical_recall": "selected_ground_truth_occurrences_over_all_ground_truth_occurrences_on_high_or_critical_headline_units",
+    "false_safe_critical": "omitted_ground_truth_occurrence_on_critical_unit_when_review_is_false",
+    "review_does_not_erase_recall_miss": true,
+    "auditability": "every_skipped_behavior_must_have_all_frozen_required_skip_proof_fields",
+    "selected_proof_quality": "reportable_but_not_a_new_gate"
+  },
+  "strongest_safe_static": {
+    "candidates": ["static_component_v1", "path_rules_v1", "lexical_surface_v1"],
+    "eligibility": {
+      "false_safe_critical_max": 0,
+      "critical_recall_min": 1.0
+    },
+    "order": [
+      "lowest_family_balanced_excess_selection",
+      "lowest_manual_interventions",
+      "lexicographic_method_id"
+    ],
+    "no_eligible_static": "INVALID_EXPERIMENT"
+  },
+  "maintenance_accounting": {
+    "common_behavior_catalog_cost": "excluded_by_frozen_gate_b",
+    "full_suite": "0",
+    "static_component_v1": "count_all_frozen_component_rule_entries",
+    "path_rules_v1": "count_all_frozen_path_rule_entries",
+    "lexical_surface_v1": "count_component_plus_path_rule_entries_used_by_method",
+    "proofdiff_v0_1_0": "count_path_rule_entries_used_by_external_adapter",
+    "minimal_big_v1": "0_pre_observation_method_specific_manual_mapping_or_calibration_repairs",
+    "human_minutes": "report_only_if_measured_never_imputed"
+  },
+  "decision_semantics": {
+    "order": [
+      "protocol_integrity",
+      "safety_gate",
+      "auditability_gate",
+      "static_pareto_dominance",
+      "differentiation_gate",
+      "maintenance_gate",
+      "commercial_interpretation"
+    ],
+    "protocol_failure": "INVALID_EXPERIMENT",
+    "safety_failure": "KILL_OR_NARROW_BIG",
+    "auditability_failure": "FAIL_AUDITABILITY_GATE",
+    "static_pareto_dominance": "KILL_OR_NARROW_BIG",
+    "differentiation_or_maintenance_failure_without_pareto_dominance": "NO_DIFFERENTIATION_CLAIM",
+    "all_frozen_gates_pass": "THESIS_SURVIVES_PHASE_8B_ONLY"
+  },
+  "novelty_boundary": {
+    "status": "hypothesis_not_product_claim",
+    "not_novel_by_itself": [
+      "impact_graph",
+      "graph_backed_test_or_eval_selection",
+      "fail_closed_graph_uncertainty",
+      "CI_skip_gating",
+      "evidence_chains",
+      "graph_digest_or_provenance",
+      "generic_release_gate"
+    ],
+    "remaining_hypothesis": "behavioral_evidence_obligations_and_auditable_omission_proofs_across_compound_AI_change_surfaces_can_materially_outperform_strong_static_mapping_without_safety_regression",
+    "phase8b_success_scope": "supports_only_this_frozen_corpus_and_does_not_establish_market_novelty_or_product_market_fit"
+  },
+  "next_gate": {
+    "id": "D2a-authorization-state-only",
+    "state": "blocked",
+    "condition": "D2b scorer and workflow must become ready on exact blobs, pass synthetic-only CI/CodeQL/Conformance, merge to main, and pass mainline verification before D2a authorization may change."
+  }
+}
