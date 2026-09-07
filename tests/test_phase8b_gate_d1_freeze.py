@@ -65,7 +65,9 @@ def test_gate_d1_rejects_failed_audit_or_weakened_d2_contract() -> None:
 
     record = copy.deepcopy(_record())
     record["d2_consumption_contract"]["upstream_rematerialization_forbidden"] = False
-    assert any("must require upstream_rematerialization_forbidden" in finding for finding in d1f.validate_gate_d1(record))
+    assert any(
+        "must require upstream_rematerialization_forbidden" in finding for finding in d1f.validate_gate_d1(record)
+    )
 
     record = copy.deepcopy(_record())
     record["d2_consumption_contract"]["ground_truth_visible_to_candidate"] = True
