@@ -62,7 +62,7 @@ def _payload(*, production_diff: str | None = None) -> dict[str, object]:
         "sanitized_candidate_source": candidate,
         "production_diff": diff,
         "behavior_catalog": [
-            _behavior("b_service", description="serve result behavior", surface_tags=["serve"]),
+            _behavior("b_service", description="service dispatch behavior", surface_tags=["serve"]),
             _behavior("b_unrelated", description="unrelated cache behavior", surface_tags=["cache"]),
         ],
         "method_config": {"calibration_freshness": "not_yet_calibrated"},
@@ -178,6 +178,7 @@ def test_frozen_candidate_has_no_io_or_dynamic_execution_affordances() -> None:
     }
     forbidden_calls = {"open", "eval", "exec", "compile", "input", "Path"}
     allowed_import_roots = {
+        "__future__",
         "ast",
         "collections",
         "dataclasses",
