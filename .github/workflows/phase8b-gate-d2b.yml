@@ -1,0 +1,88 @@
+name: Phase 8B Gate D2b frozen scoring
+
+on:
+  workflow_dispatch:
+    inputs:
+      authorization_phrase:
+        description: "Exact frozen D2b unblind phrase"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  unblind-score:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: "3.13"
+          check-latest: false
+      - name: Install frozen evaluator dependencies
+        run: python -m pip install -e '.[dev,yaml]'
+      - name: Verify every pre-unblind gate
+        run: |
+          python benchmarks/phase8b/validate_corpus.py --require-freeze-ready
+          python benchmarks/phase8b/validate_gate_b.py --require-freeze-ready
+          python benchmarks/phase8b/validate_gate_d.py --require-freeze-ready
+          python benchmarks/phase8b/validate_gate_d1.py --require-freeze-ready
+          python benchmarks/phase8b/validate_d2_preflight.py --require-ready
+          python benchmarks/phase8b/validate_d2a_authorization.py --require-ready
+          python benchmarks/phase8b/validate_d2b_scoring.py --require-ready
+          python benchmarks/phase8b/validate_d2a_observation.py --require-sealed
+      - name: Require explicit frozen unblind phrase
+        env:
+          PROVIDED: ${{ inputs.authorization_phrase }}
+        run: test "$PROVIDED" = "PHASE8B_D2B_UNBLIND_V1"
+      - name: Read sealed D2a artifact identity
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          value = json.loads(Path("benchmarks/phase8b/gate_d2a_observation.json").read_text())
+          observed = value["observed_execution"]
+          pairs = {
+              "D2A_ARTIFACT_ID": observed["artifact_id"],
+              "D2A_ARTIFACT_SHA256": observed["artifact_outer_sha256"],
+          }
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as handle:
+              for key, item in pairs.items():
+                  handle.write(f"{key}={item}\n")
+          PY
+      - name: Download exact frozen D1 and sealed D2a artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/TensorScholar/proofdiff/actions/artifacts/9946174613/zip > "$RUNNER_TEMP/d1.zip"
+          gh api "repos/TensorScholar/proofdiff/actions/artifacts/${D2A_ARTIFACT_ID}/zip" > "$RUNNER_TEMP/d2a.zip"
+      - name: Verify outer archive identities before extraction
+        run: |
+          echo "94a95e98e9faf2e8619ea521ac0b606d7303fc36840676cdbe489b0732f08440  $RUNNER_TEMP/d1.zip" | sha256sum -c -
+          echo "${D2A_ARTIFACT_SHA256}  $RUNNER_TEMP/d2a.zip" | sha256sum -c -
+      - name: Unblind and score exactly once with frozen evaluator
+        run: |
+          python -m benchmarks.phase8b.d2b_score \
+            --d1-artifact-zip "$RUNNER_TEMP/d1.zip" \
+            --d1-sha256 94a95e98e9faf2e8619ea521ac0b606d7303fc36840676cdbe489b0732f08440 \
+            --d2a-artifact-zip "$RUNNER_TEMP/d2a.zip" \
+            --d2a-sha256 "$D2A_ARTIFACT_SHA256" \
+            --output "$RUNNER_TEMP/d2b-result/gate_d_first_observation.json"
+      - name: Upload immutable D2b result
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v4.6.2
+        with:
+          name: phase8b-d2b-first-observation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/d2b-result
+          if-no-files-found: warn
+          compression-level: 9
+          retention-days: 90
+          overwrite: false
