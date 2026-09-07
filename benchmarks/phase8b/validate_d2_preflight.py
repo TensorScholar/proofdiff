@@ -37,6 +37,7 @@ EXPECTED_RESULT_KEYS = {
     "skip_proofs",
 }
 ALLOWED_CANDIDATE_IMPORT_ROOTS = {
+    "__future__",
     "ast",
     "collections",
     "dataclasses",
