@@ -118,7 +118,11 @@ def validate_preflight(record: dict[str, Any]) -> list[str]:
         "D2 preflight must forbid historical candidate invocation",
     )
     _expect(findings, record.get("d2_execution_authorized") is False, "D2 preflight must not authorize D2")
-    _expect(findings, record.get("preflight_data_source") == "synthetic_only", "D2 preflight data source must be synthetic-only")
+    _expect(
+        findings,
+        record.get("preflight_data_source") == "synthetic_only",
+        "D2 preflight data source must be synthetic-only",
+    )
 
     _expect(findings, gate_d1.get("freeze_status") == "frozen", "Gate D1 must remain frozen")
     _expect(
@@ -162,8 +166,7 @@ def validate_preflight(record: dict[str, Any]) -> list[str]:
     )
     _expect(
         findings,
-        isinstance(candidate_record, dict)
-        and candidate_record.get("git_blob_sha") == d1_candidate.get("git_blob_sha"),
+        isinstance(candidate_record, dict) and candidate_record.get("git_blob_sha") == d1_candidate.get("git_blob_sha"),
         "candidate blob no longer matches frozen D1",
     )
     _expect(
@@ -218,7 +221,9 @@ def validate_preflight(record: dict[str, Any]) -> list[str]:
             set(output_contract.get("candidate_result_keys", [])) == EXPECTED_RESULT_KEYS,
             "candidate result key contract drifted",
         )
-        _expect(findings, output_contract.get("evaluator_labels_forbidden") is True, "evaluator labels must be forbidden")
+        _expect(
+            findings, output_contract.get("evaluator_labels_forbidden") is True, "evaluator labels must be forbidden"
+        )
         _expect(
             findings,
             output_contract.get("timestamps_excluded_from_deterministic_output") is True,
@@ -251,9 +256,7 @@ def validate_preflight(record: dict[str, Any]) -> list[str]:
 
     _, runner_modules, _ = _import_roots_and_named_calls(RUNNER_PATH)
     leaked_runner_imports = sorted(
-        module
-        for module in runner_modules
-        if any(fragment in module for fragment in FORBIDDEN_RUNNER_IMPORT_FRAGMENTS)
+        module for module in runner_modules if any(fragment in module for fragment in FORBIDDEN_RUNNER_IMPORT_FRAGMENTS)
     )
     _expect(findings, not leaked_runner_imports, f"runner imports evaluator/holdout modules: {leaked_runner_imports}")
     _expect(
