@@ -109,7 +109,9 @@ def validate_gate_d1(record: dict[str, Any]) -> list[str]:
         )
         path = ROOT / expected_path
         if path.is_file() and isinstance(blob_sha, str):
-            _expect(findings, _git_blob_sha(path) == blob_sha, f"{name}: current repository blob differs from D1 freeze")
+            _expect(
+                findings, _git_blob_sha(path) == blob_sha, f"{name}: current repository blob differs from D1 freeze"
+            )
         else:
             findings.append(f"{name}: frozen dependency path missing from repository")
 
@@ -127,7 +129,8 @@ def validate_gate_d1(record: dict[str, Any]) -> list[str]:
     candidate = blobs.get("candidate", {})
     _expect(
         findings,
-        isinstance(candidate, dict) and candidate.get("id") == d0_inputs.get("candidate", {}).get("id") == "minimal_big_v1",
+        isinstance(candidate, dict)
+        and candidate.get("id") == d0_inputs.get("candidate", {}).get("id") == "minimal_big_v1",
         "candidate identity drifted",
     )
 
@@ -144,8 +147,7 @@ def validate_gate_d1(record: dict[str, Any]) -> list[str]:
         _expect(findings, artifact.get("artifact_id") == 9946174613, "authoritative artifact identity drifted")
         _expect(
             findings,
-            artifact.get("artifact_name")
-            == "phase8b-gate-d1-input-bundle-954cdea85d24ad606a168517686fa38d2cd21eca",
+            artifact.get("artifact_name") == "phase8b-gate-d1-input-bundle-954cdea85d24ad606a168517686fa38d2cd21eca",
             "authoritative artifact name drifted",
         )
         _expect(findings, artifact.get("size_bytes") == 122641443, "authoritative artifact byte size drifted")
@@ -161,7 +163,11 @@ def validate_gate_d1(record: dict[str, Any]) -> list[str]:
             created_at = _parse_utc(artifact.get("created_at"), field="authoritative_artifact.created_at")
             expires_at = _parse_utc(artifact.get("expires_at"), field="authoritative_artifact.expires_at")
             if frozen_at is not None:
-                _expect(findings, created_at <= frozen_at < expires_at, "D1 freeze timestamp must follow artifact creation and precede expiry")
+                _expect(
+                    findings,
+                    created_at <= frozen_at < expires_at,
+                    "D1 freeze timestamp must follow artifact creation and precede expiry",
+                )
             _expect(findings, created_at < expires_at, "artifact expiry must follow artifact creation")
         except ValueError as exc:
             findings.append(str(exc))
@@ -188,7 +194,9 @@ def validate_gate_d1(record: dict[str, Any]) -> list[str]:
             == "not_yet_calibrated",
             "D1 bundle calibration state drifted",
         )
-        _expect(findings, bundle.get("evaluation_case_count") == expected_case_count, "D1 evaluation case count drifted")
+        _expect(
+            findings, bundle.get("evaluation_case_count") == expected_case_count, "D1 evaluation case count drifted"
+        )
         _expect(
             findings,
             bundle.get("case_direction_count") == expected_case_count * len(RUN_KEY_DIRECTIONS),
@@ -225,7 +233,9 @@ def validate_gate_d1(record: dict[str, Any]) -> list[str]:
         )
         _expect(
             findings,
-            audit.get("downloaded_zip_size_bytes") == artifact.get("size_bytes") if isinstance(artifact, dict) else False,
+            audit.get("downloaded_zip_size_bytes") == artifact.get("size_bytes")
+            if isinstance(artifact, dict)
+            else False,
             "downloaded ZIP size must equal authoritative artifact size",
         )
         _expect(findings, audit.get("zip_file_count") == 47, "audited ZIP file count drifted")
