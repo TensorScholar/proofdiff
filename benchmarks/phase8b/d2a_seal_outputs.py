@@ -1,0 +1,205 @@
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+from benchmarks.phase8b.materialize_gate_d_inputs import MANIFEST_NAME
+from benchmarks.phase8b.validate_gate_d_inputs import validate_manifest
+
+ROOT = Path(__file__).resolve().parents[2]
+RUNNER_MODULE = "benchmarks.phase8b.d2_blind_runner"
+ATTEMPT_SCHEMA = "phase8b_d2a_attempt_v1"
+COMMITMENT_SCHEMA = "phase8b_d2a_output_commitment_v1"
+
+
+def _canonical_bytes(value: Any) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _safe_member_path(name: str) -> PurePosixPath:
+    path = PurePosixPath(name)
+    if not name or path.is_absolute() or ".." in path.parts or "" in path.parts:
+        raise ValueError(f"unsafe artifact member path: {name!r}")
+    return path
+
+
+def extract_verified_artifact(*, archive: Path, destination: Path, expected_sha256: str) -> None:
+    if _sha256_file(archive) != expected_sha256:
+        raise ValueError("D1 artifact outer SHA-256 mismatch")
+    destination.mkdir(parents=True, exist_ok=False)
+    seen: set[str] = set()
+    with zipfile.ZipFile(archive) as source:
+        for info in source.infolist():
+            member = _safe_member_path(info.filename)
+            normalized = str(member)
+            if normalized in seen:
+                raise ValueError(f"duplicate artifact member: {normalized}")
+            seen.add(normalized)
+            mode = info.external_attr >> 16
+            if stat.S_ISLNK(mode):
+                raise ValueError(f"artifact symlink forbidden: {normalized}")
+            target = destination.joinpath(*member.parts)
+            if info.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(source.read(info))
+
+
+def _load_manifest(bundle_dir: Path) -> dict[str, Any]:
+    value = json.loads((bundle_dir / MANIFEST_NAME).read_text(encoding="utf-8"))
+    if not isinstance(value, dict):
+        raise ValueError("D1 manifest must be an object")
+    findings = validate_manifest(value, bundle_dir=bundle_dir)
+    if findings:
+        raise ValueError("D1 bundle validation failed: " + "; ".join(findings))
+    return value
+
+
+def _output_relpath(payload_relpath: str) -> str:
+    path = PurePosixPath(payload_relpath)
+    if path.suffix != ".json" or path.parent != PurePosixPath("payloads"):
+        raise ValueError(f"unexpected D1 payload path: {payload_relpath!r}")
+    return str(PurePosixPath("outputs") / f"{path.stem}.output.json")
+
+
+def _restricted_env() -> dict[str, str]:
+    keep = {"PATH", "PYTHONPATH", "PYTHONHOME", "LANG", "LC_ALL", "SYSTEMROOT"}
+    return {key: value for key, value in os.environ.items() if key in keep}
+
+
+def _invoke_once(raw: bytes) -> bytes:
+    completed = subprocess.run(
+        [sys.executable, "-m", RUNNER_MODULE],
+        input=raw,
+        capture_output=True,
+        cwd=ROOT,
+        env=_restricted_env(),
+        check=False,
+    )
+    if completed.returncode != 0:
+        message = completed.stderr.decode("utf-8", errors="replace")
+        raise RuntimeError(f"blind runner failed with exit {completed.returncode}: {message}")
+    if completed.stderr:
+        raise RuntimeError("blind runner emitted unexpected stderr")
+    parsed = json.loads(completed.stdout)
+    if _canonical_bytes(parsed) != completed.stdout:
+        raise RuntimeError("blind runner output is not canonical JSON")
+    return completed.stdout
+
+
+def seal_bundle_once(*, bundle_dir: Path, output_dir: Path, attempt_id: str) -> dict[str, Any]:
+    manifest = _load_manifest(bundle_dir)
+    output_dir.mkdir(parents=True, exist_ok=False)
+    (output_dir / "outputs").mkdir()
+
+    attempt: dict[str, Any] = {
+        "schema_version": ATTEMPT_SCHEMA,
+        "attempt_id": attempt_id,
+        "status": "in_progress",
+        "input_manifest_digest": manifest["input_manifest_digest"],
+        "candidate_payload_bundle_digest": manifest["candidate_payload_bundle_digest"],
+        "completed_outputs": [],
+    }
+    attempt_path = output_dir / "attempt.json"
+    attempt_path.write_bytes(_canonical_bytes(attempt))
+
+    rows = manifest.get("rows")
+    if not isinstance(rows, list):
+        raise ValueError("D1 manifest rows missing")
+    ordered = sorted(rows, key=lambda row: (str(row.get("run_key")), str(row.get("direction"))))
+    commitments: list[dict[str, Any]] = []
+    try:
+        for row in ordered:
+            payload_relpath = row.get("payload_relpath")
+            if not isinstance(payload_relpath, str):
+                raise ValueError("D1 row payload_relpath missing")
+            raw = (bundle_dir / payload_relpath).read_bytes()
+            expected_input = row.get("candidate_payload_digest")
+            if _sha256(raw) != expected_input:
+                raise ValueError(f"payload digest drift before invocation: {payload_relpath}")
+            output = _invoke_once(raw)
+            parsed = json.loads(output)
+            if parsed.get("input_sha256") != expected_input:
+                raise RuntimeError(f"runner input commitment mismatch: {payload_relpath}")
+            output_relpath = _output_relpath(payload_relpath)
+            target = output_dir / output_relpath
+            target.write_bytes(output)
+            item = {
+                "payload_relpath": payload_relpath,
+                "input_sha256": expected_input,
+                "output_relpath": output_relpath,
+                "output_sha256": _sha256(output),
+                "output_bytes": len(output),
+            }
+            commitments.append(item)
+            attempt["completed_outputs"] = list(commitments)
+            attempt_path.write_bytes(_canonical_bytes(attempt))
+    except Exception:
+        attempt["status"] = "failed"
+        attempt_path.write_bytes(_canonical_bytes(attempt))
+        raise
+
+    commitment_core = {
+        "schema_version": COMMITMENT_SCHEMA,
+        "attempt_id": attempt_id,
+        "input_manifest_digest": manifest["input_manifest_digest"],
+        "candidate_payload_bundle_digest": manifest["candidate_payload_bundle_digest"],
+        "output_count": len(commitments),
+        "outputs": commitments,
+    }
+    commitment = dict(commitment_core)
+    commitment["output_bundle_digest"] = _sha256(_canonical_bytes(commitments))
+    commitment["commitment_digest"] = _sha256(_canonical_bytes(commitment_core))
+    (output_dir / "output_commitment.json").write_bytes(_canonical_bytes(commitment))
+    attempt["status"] = "sealed"
+    attempt["output_commitment_digest"] = commitment["commitment_digest"]
+    attempt_path.write_bytes(_canonical_bytes(attempt))
+    return commitment
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--artifact-zip", type=Path, required=True)
+    parser.add_argument("--artifact-sha256", required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--attempt-id", required=True)
+    args = parser.parse_args()
+
+    with tempfile.TemporaryDirectory(prefix="proofdiff-d2a-") as temp:
+        bundle = Path(temp) / "bundle"
+        extract_verified_artifact(
+            archive=args.artifact_zip,
+            destination=bundle,
+            expected_sha256=args.artifact_sha256,
+        )
+        commitment = seal_bundle_once(bundle_dir=bundle, output_dir=args.output_dir, attempt_id=args.attempt_id)
+    print(f"output_count={commitment['output_count']}")
+    print(f"output_bundle_digest={commitment['output_bundle_digest']}")
+    print(f"commitment_digest={commitment['commitment_digest']}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

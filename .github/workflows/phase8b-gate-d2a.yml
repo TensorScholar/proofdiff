@@ -1,0 +1,73 @@
+name: Phase 8B Gate D2a blind first observation
+
+on:
+  workflow_dispatch:
+    inputs:
+      authorization_phrase:
+        description: "Exact frozen authorization phrase"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  blind-seal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: "3.13"
+          check-latest: false
+      - name: Verify frozen pre-observation gates
+        run: |
+          python benchmarks/phase8b/validate_gate_d.py --require-freeze-ready
+          python benchmarks/phase8b/validate_gate_d1.py --require-freeze-ready
+          python benchmarks/phase8b/validate_d2_preflight.py --require-ready
+          python benchmarks/phase8b/validate_d2a_authorization.py --require-ready
+      - name: Require explicit one-shot authorization phrase
+        env:
+          PROVIDED: ${{ inputs.authorization_phrase }}
+        run: |
+          test "$PROVIDED" = "PHASE8B_D2A_FIRST_OBSERVATION_V1"
+      - name: Download the exact frozen D1 artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/TensorScholar/proofdiff/actions/artifacts/9946174613/zip > "$RUNNER_TEMP/d1.zip"
+      - name: Blindly execute and seal candidate outputs
+        run: |
+          python -m benchmarks.phase8b.d2a_seal_outputs \
+            --artifact-zip "$RUNNER_TEMP/d1.zip" \
+            --artifact-sha256 94a95e98e9faf2e8619ea521ac0b606d7303fc36840676cdbe489b0732f08440 \
+            --output-dir "$RUNNER_TEMP/d2a-attempt" \
+            --attempt-id "run-${GITHUB_RUN_ID}-attempt-${GITHUB_RUN_ATTEMPT}"
+      - name: Show sealed commitment only
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          path = Path(os.environ["RUNNER_TEMP"]) / "d2a-attempt" / "output_commitment.json"
+          value = json.loads(path.read_text())
+          print(f"output_count={value['output_count']}")
+          print(f"output_bundle_digest={value['output_bundle_digest']}")
+          print(f"commitment_digest={value['commitment_digest']}")
+          PY
+      - name: Upload sealed or partial blind outputs
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v4.6.2
+        with:
+          name: phase8b-d2a-blind-attempt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/d2a-attempt
+          if-no-files-found: error
+          compression-level: 9
+          retention-days: 90
+          overwrite: false
