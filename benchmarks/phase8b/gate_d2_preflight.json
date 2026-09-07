@@ -3,7 +3,7 @@
   "phase": "8B",
   "gate": "D",
   "subgate": "D2-preflight",
-  "preflight_status": "draft",
+  "preflight_status": "ready",
   "source_of_truth_issue": "https://github.com/TensorScholar/proofdiff/issues/18",
   "base_main_sha": "e16d87190e01623ebb173a930b8aba4ae06d5689",
   "historical_candidate_observation_state": "unobserved",
