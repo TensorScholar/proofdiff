@@ -1,0 +1,116 @@
+{
+  "schema_version": "1.0",
+  "phase": "8B",
+  "gate": "D",
+  "subgate": "D2-preflight",
+  "preflight_status": "draft",
+  "source_of_truth_issue": "https://github.com/TensorScholar/proofdiff/issues/18",
+  "base_main_sha": "e16d87190e01623ebb173a930b8aba4ae06d5689",
+  "historical_candidate_observation_state": "unobserved",
+  "historical_artifact_access_during_preflight": false,
+  "historical_candidate_invocation_during_preflight": false,
+  "d2_execution_authorized": false,
+  "preflight_data_source": "synthetic_only",
+  "frozen_dependencies": {
+    "gate_d1": {
+      "path": "benchmarks/phase8b/gate_d1.json",
+      "git_blob_sha": "0c735768286c8e07a6907391cd2bfc033319f5e8"
+    },
+    "candidate": {
+      "id": "minimal_big_v1",
+      "path": "benchmarks/phase8b/big_candidate.py",
+      "git_blob_sha": "c4668c5fb3e2e4f299d5d6a3b3adb0accbe68817"
+    },
+    "blind_runner": {
+      "id": "phase8b_d2_blind_runner_v1",
+      "path": "benchmarks/phase8b/d2_blind_runner.py",
+      "git_blob_sha": "630e9a78c1a93f04655ae444d6a388658a1054cd"
+    }
+  },
+  "blind_candidate_contract": {
+    "transport": "one canonical JSON payload on stdin; one canonical JSON output on stdout",
+    "candidate_visible_input_keys": [
+      "base_sha",
+      "behavior_catalog",
+      "head_sha",
+      "method_config",
+      "production_diff",
+      "repo",
+      "sanitized_baseline_source",
+      "sanitized_candidate_source"
+    ],
+    "calibration_freshness": "not_yet_calibrated",
+    "changed_path_source": "production_diff Git headers under frozen D1 no-rename policy",
+    "candidate_source_snapshot": "sanitized_candidate_source for the already direction-normalized payload",
+    "candidate_network_access": false,
+    "candidate_filesystem_access": false,
+    "candidate_git_metadata_access": false,
+    "candidate_evaluator_metadata_access": false,
+    "ground_truth_visible": false,
+    "case_id_visible": false,
+    "family_id_visible": false,
+    "partial_aggregate_results_visible": false
+  },
+  "blind_output_contract": {
+    "canonical_json": true,
+    "deterministic_for_identical_input": true,
+    "required_top_level_keys": [
+      "base_sha",
+      "candidate_blob_sha",
+      "candidate_id",
+      "candidate_result",
+      "derived_changed_paths",
+      "head_sha",
+      "input_sha256",
+      "repo",
+      "runner_id",
+      "schema_version"
+    ],
+    "candidate_result_keys": [
+      "graph_digest",
+      "reasons",
+      "review",
+      "selected_ids",
+      "selected_proofs",
+      "skip_proofs"
+    ],
+    "evaluator_labels_forbidden": true,
+    "timestamps_excluded_from_deterministic_output": true
+  },
+  "execution_separation": {
+    "D2a": "blind candidate execution and per-output cryptographic sealing only",
+    "D2b": "evaluator unblind and frozen Gate B scoring only after all D2a outputs are sealed",
+    "ground_truth_unblind_before_all_outputs_sealed": false,
+    "aggregate_scoring_during_D2a": false,
+    "partial_result_tuning": false,
+    "historical_output_replacement": false
+  },
+  "synthetic_acceptance_properties": [
+    "transitive impact reachability",
+    "non-Python production change preserved as uncertainty",
+    "quoted and UTF-8 Git path parsing",
+    "rename and unsafe path rejection",
+    "canonical input byte enforcement",
+    "evaluator-key leakage rejection",
+    "frozen cold-start calibration enforcement",
+    "stdin-to-stdout process determinism",
+    "candidate I/O and network purity",
+    "runner evaluator-module import isolation"
+  ],
+  "novelty_claim_boundary": {
+    "status": "hypothesis_not_product_claim",
+    "candidate_claim": "change-conditioned behavioral evidence selection with auditable skip justification under a frozen first-observation protocol",
+    "explicitly_not_novel_by_itself": [
+      "deterministic release gating",
+      "PASS_REVIEW_BLOCK decisions",
+      "evidence bundles",
+      "behavioral diffing",
+      "generic regression test selection"
+    ]
+  },
+  "next_gate": {
+    "id": "D2-authorization",
+    "state": "blocked",
+    "authorization_condition": "Preflight must become ready on an exact runner blob, pass full CI/CodeQL/Conformance on synthetic-only inputs, merge to main, and pass mainline verification. A separate authorization change must then pin the executor/sealing workflow before any frozen historical payload is invoked."
+  }
+}
