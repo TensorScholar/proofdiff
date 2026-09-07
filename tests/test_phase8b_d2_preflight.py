@@ -56,7 +56,10 @@ def test_preflight_rejects_output_or_unblind_boundary_drift() -> None:
 
     record = copy.deepcopy(_record())
     record["execution_separation"]["ground_truth_unblind_before_all_outputs_sealed"] = True
-    assert any("ground_truth_unblind_before_all_outputs_sealed" in finding for finding in d2p.validate_preflight(record))
+    assert any(
+        "ground_truth_unblind_before_all_outputs_sealed" in finding
+        for finding in d2p.validate_preflight(record)
+    )
 
     record = copy.deepcopy(_record())
     record["execution_separation"]["aggregate_scoring_during_D2a"] = True
