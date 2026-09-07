@@ -61,7 +61,9 @@ def test_verified_artifact_rejects_symlink_entry(tmp_path: Path) -> None:
         )
 
 
-def test_sealer_invokes_each_payload_once_and_commits_closed_set(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_sealer_invokes_each_payload_once_and_commits_closed_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     bundle = tmp_path / "bundle"
     (bundle / "payloads").mkdir(parents=True)
     raw_a = _canonical({"value": "a"})
