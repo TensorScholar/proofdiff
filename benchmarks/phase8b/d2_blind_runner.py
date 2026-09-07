@@ -182,8 +182,12 @@ def validate_payload(payload: Any) -> dict[str, Any]:
     if payload["base_sha"] == payload["head_sha"]:
         raise ValueError("base_sha and head_sha must differ")
 
-    baseline_sources = _validate_source_snapshot(payload.get("sanitized_baseline_source"), field="sanitized_baseline_source")
-    candidate_sources = _validate_source_snapshot(payload.get("sanitized_candidate_source"), field="sanitized_candidate_source")
+    baseline_sources = _validate_source_snapshot(
+        payload.get("sanitized_baseline_source"), field="sanitized_baseline_source"
+    )
+    candidate_sources = _validate_source_snapshot(
+        payload.get("sanitized_candidate_source"), field="sanitized_candidate_source"
+    )
     production_diff = payload.get("production_diff")
     if not isinstance(production_diff, str):
         raise ValueError("production_diff must be text")
