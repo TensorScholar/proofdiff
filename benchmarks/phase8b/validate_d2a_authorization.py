@@ -69,7 +69,9 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
     if status == "draft":
         _expect(findings, record.get("d2_execution_authorized") is False, "draft authorization must not authorize D2")
     elif status == "ready":
-        _expect(findings, record.get("d2_execution_authorized") is True, "ready authorization must explicitly authorize D2a")
+        _expect(
+            findings, record.get("d2_execution_authorized") is True, "ready authorization must explicitly authorize D2a"
+        )
 
     dependencies = record.get("frozen_dependencies")
     expected_paths = {
@@ -201,7 +203,9 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
     forbidden = {"corpus", "gate_b", "methods", "ground_truth"}
     leaked = sorted(module for module in sealer_modules if any(fragment in module for fragment in forbidden))
     _expect(findings, not leaked, f"D2a sealer imports scoring/ground-truth modules: {leaked}")
-    _expect(findings, "benchmarks.phase8b.d2_blind_runner" not in sealer_modules, "sealer must invoke runner as process")
+    _expect(
+        findings, "benchmarks.phase8b.d2_blind_runner" not in sealer_modules, "sealer must invoke runner as process"
+    )
 
     novelty = record.get("novelty_boundary")
     if not isinstance(novelty, dict):
