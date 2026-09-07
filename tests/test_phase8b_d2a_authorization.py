@@ -23,7 +23,9 @@ def test_draft_cannot_authorize_execution() -> None:
 def test_ready_must_explicitly_authorize_d2a() -> None:
     record = copy.deepcopy(_record())
     record["authorization_status"] = "ready"
-    assert any("ready authorization must explicitly authorize" in finding for finding in auth.validate_authorization(record))
+    assert any(
+        "ready authorization must explicitly authorize" in finding for finding in auth.validate_authorization(record)
+    )
 
 
 def test_authorization_rejects_candidate_or_artifact_drift() -> None:
@@ -45,7 +47,9 @@ def test_authorization_rejects_weakened_first_observation_contract() -> None:
 
     record = copy.deepcopy(_record())
     record["execution_contract"]["ground_truth_access_during_D2a"] = True
-    assert any("must forbid ground_truth_access_during_D2a" in finding for finding in auth.validate_authorization(record))
+    assert any(
+        "must forbid ground_truth_access_during_D2a" in finding for finding in auth.validate_authorization(record)
+    )
 
     record = copy.deepcopy(_record())
     record["first_observation_semantics"]["failed_partial_attempt_is_observation"] = False
