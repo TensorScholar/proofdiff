@@ -1,0 +1,86 @@
+{
+  "schema_version": "1.0",
+  "phase": "8B",
+  "gate": "D",
+  "subgate": "D2a-authorization",
+  "authorization_status": "draft",
+  "source_of_truth_issue": "https://github.com/TensorScholar/proofdiff/issues/18",
+  "base_main_sha": "93e46ae36fd377a8b694afa8981e33382bebd19b",
+  "historical_candidate_observation_state": "unobserved",
+  "d2_execution_authorized": false,
+  "frozen_dependencies": {
+    "gate_d1": {
+      "path": "benchmarks/phase8b/gate_d1.json",
+      "git_blob_sha": "0c735768286c8e07a6907391cd2bfc033319f5e8"
+    },
+    "d2_preflight": {
+      "path": "benchmarks/phase8b/gate_d2_preflight.json",
+      "git_blob_sha": "9ece629cbd2c2afbd9744056924795faf8878e90"
+    },
+    "candidate": {
+      "id": "minimal_big_v1",
+      "path": "benchmarks/phase8b/big_candidate.py",
+      "git_blob_sha": "c4668c5fb3e2e4f299d5d6a3b3adb0accbe68817"
+    },
+    "blind_runner": {
+      "id": "phase8b_d2_blind_runner_v1",
+      "path": "benchmarks/phase8b/d2_blind_runner.py",
+      "git_blob_sha": "6ca737c4fcd7a755e6e1d67b8b483e4e65f50a2b"
+    },
+    "d2a_sealer": {
+      "id": "phase8b_d2a_sealer_v1",
+      "path": "benchmarks/phase8b/d2a_seal_outputs.py",
+      "git_blob_sha": "62833c69ee3bda3a0a3b822749adcd2a14e130b0"
+    },
+    "d2a_workflow": {
+      "path": ".github/workflows/phase8b-gate-d2a.yml",
+      "git_blob_sha": "94a3419d902c3a0d54306d48ed43443afa1c41f9"
+    }
+  },
+  "frozen_input_artifact": {
+    "workflow_run_id": 33896967976,
+    "artifact_id": 9946174613,
+    "artifact_name": "phase8b-gate-d1-input-bundle-954cdea85d24ad606a168517686fa38d2cd21eca",
+    "outer_sha256": "94a95e98e9faf2e8619ea521ac0b606d7303fc36840676cdbe489b0732f08440",
+    "input_manifest_digest": "79acf5265bf9ddd461379db1c12491d53811ad822ef25849b2443f7323ad3cc0",
+    "candidate_payload_bundle_digest": "854ff2e2097673972c12a4ea57c49d00941af8591349961fb6fa05263ff8dc5c",
+    "payload_file_count": 46
+  },
+  "execution_contract": {
+    "trigger": "workflow_dispatch_only",
+    "authorization_phrase": "PHASE8B_D2A_FIRST_OBSERVATION_V1",
+    "candidate_invocations_per_payload_per_attempt": 1,
+    "input_rematerialization_forbidden": true,
+    "outer_artifact_digest_verification_required": true,
+    "safe_extraction_required": true,
+    "closed_set_D1_validation_required_before_invocation": true,
+    "candidate_network_access": false,
+    "candidate_evaluator_metadata_access": false,
+    "ground_truth_access_during_D2a": false,
+    "baseline_scoring_during_D2a": false,
+    "aggregate_scoring_during_D2a": false,
+    "per_output_hash_required": true,
+    "closed_set_output_commitment_required": true,
+    "partial_attempt_preservation_required": true,
+    "output_replacement_forbidden": true,
+    "D2b_unblind_before_sealed_commitment": false
+  },
+  "first_observation_semantics": {
+    "observation_lock_starts_at": "first historical/control blind runner invocation",
+    "failed_partial_attempt_is_observation": true,
+    "identical_replay_only_for_infrastructure_recovery": true,
+    "all_attempts_append_only": true,
+    "candidate_or_protocol_tuning_after_first_invocation": "invalid_experiment",
+    "threshold_or_baseline_tuning_after_first_invocation": "invalid_experiment"
+  },
+  "novelty_boundary": {
+    "status": "hypothesis_not_product_claim",
+    "commit_before_score_is": "experimental_integrity_mechanism_not_market_novelty_claim",
+    "market_hypothesis_under_test": "safe behavior-conditioned evidence minimization with auditable omission reasoning materially outperforms strong static mapping"
+  },
+  "next_gate": {
+    "id": "D2a-first-observation",
+    "state": "blocked",
+    "authorization_condition": "Authorization must become ready via state-only transition after synthetic-only CI, CodeQL and Conformance succeed on exact frozen sealer/workflow blobs, then merge and mainline verification must succeed."
+  }
+}
