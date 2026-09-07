@@ -31,7 +31,8 @@
     "completed_at": null
   },
   "post_observation_mutation_contract": {
-    "state_transition": "unobserved_to_sealed_once",
+    "state_transition": "unobserved_to_partial_observed_or_sealed_once",
+    "partial_observed_meaning": "at_least_one_historical_or_control_candidate_invocation_started_but_no_complete_output_commitment_exists",
     "mutable_paths": [
       "$.observation_status",
       "$.historical_candidate_invocation_count",
@@ -48,14 +49,15 @@
       "$.observed_execution.completed_at"
     ],
     "raw_candidate_output_inspection_before_D2b": false,
-    "artifact_archive_extraction_before_D2b": false,
+    "artifact_archive_raw_output_extraction_before_D2b": false,
     "outer_archive_hashing_before_D2b": true,
-    "workflow_log_commitment_metadata_read_before_D2b": true,
-    "candidate_or_protocol_tuning_after_invocation": "invalid_experiment"
+    "workflow_log_commitment_or_attempt_metadata_read_before_D2b": true,
+    "candidate_or_protocol_tuning_after_invocation": "invalid_experiment",
+    "partial_observed_recovery": "only_identical_frozen_replay_may_be_considered_and_every_attempt_remains_append_only"
   },
   "next_gate": {
     "id": "D2b-unblind-scoring",
     "state": "blocked",
-    "condition": "D2a must be separately authorized after D2b scorer freeze; one blind D2a attempt must then produce a sealed commitment and this registry may be populated only through its preregistered state-only field allowlist."
+    "condition": "D2a must be separately authorized after D2b scorer freeze. A complete sealed D2a commitment is required for D2b; a partial_observed state locks the experiment and cannot be reclassified as unobserved."
   }
 }
