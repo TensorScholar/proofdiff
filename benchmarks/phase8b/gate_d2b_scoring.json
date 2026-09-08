@@ -31,7 +31,7 @@
     "validate_d2_preflight": {"path": "benchmarks/phase8b/validate_d2_preflight.py", "git_blob_sha": "e22a073896cec4a1fe215170ae1913bee80f99e9"},
     "validate_d2a_authorization": {"path": "benchmarks/phase8b/validate_d2a_authorization.py", "git_blob_sha": "980d2fdc2b8593c15d3f77446102f8ddb1eb6622"},
     "validate_d2a_observation": {"path": "benchmarks/phase8b/validate_d2a_observation.py", "git_blob_sha": "612923e7cc24e15a7e1f9f7d40888ceef182ad1e"},
-    "d2b_scorer": {"path": "benchmarks/phase8b/d2b_score.py", "git_blob_sha": "1579484905d07470b070527c26f1ae27dd3bf9e8"},
+    "d2b_scorer": {"path": "benchmarks/phase8b/d2b_score.py", "git_blob_sha": "281f188f0f0412730d72b009bbf5ceed12aaef93"},
     "validate_d2b_scoring": {"path": "benchmarks/phase8b/validate_d2b_scoring.py", "git_blob_sha": "e0932f776b27eca5e6d046d47f3ee65bc1b9eefd"},
     "d2b_workflow": {"path": ".github/workflows/phase8b-gate-d2b.yml", "git_blob_sha": "b69e77571f8eeb81ddb156ce9101486c96a5f385"}
   },
