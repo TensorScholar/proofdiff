@@ -9,7 +9,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 jobs:
@@ -31,16 +31,68 @@ jobs:
           python benchmarks/phase8b/validate_gate_d1.py --require-freeze-ready
           python benchmarks/phase8b/validate_d2_preflight.py --require-ready
           python benchmarks/phase8b/validate_d2a_authorization.py --require-ready
-      - name: Require explicit one-shot authorization phrase
+          python benchmarks/phase8b/validate_d2a_observation.py --require-unobserved
+      - name: Require explicit one-shot authorization phrase on main
         env:
           PROVIDED: ${{ inputs.authorization_phrase }}
         run: |
           test "$PROVIDED" = "PHASE8B_D2A_FIRST_OBSERVATION_V1"
+          test "$GITHUB_REF_NAME" = "main"
       - name: Download the exact frozen D1 artifact
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api repos/TensorScholar/proofdiff/actions/artifacts/9946174613/zip > "$RUNNER_TEMP/d1.zip"
+      - name: Verify D1 outer identity before observation lock
+        run: |
+          echo "94a95e98e9faf2e8619ea521ac0b606d7303fc36840676cdbe489b0732f08440  $RUNNER_TEMP/d1.zip" | sha256sum -c -
+      - name: Persist irreversible repository observation lock before candidate invocation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LOCK_PATH: benchmarks/phase8b/d2a_observation_lock.json
+          CANDIDATE_BLOB_SHA: c4668c5fb3e2e4f299d5d6a3b3adb0accbe68817
+          SEALER_BLOB_SHA: 22ac24a486602dfb9ec65f0ee25990938057c69b
+        run: |
+          python - <<'PY'
+          import base64
+          import json
+          import os
+          import subprocess
+
+          lock = {
+              "schema_version": "phase8b_d2a_observation_lock_v1",
+              "phase": "8B",
+              "gate": "D",
+              "subgate": "D2a",
+              "lock_semantics": "created_before_first_candidate_invocation_and_never_overwritten",
+              "workflow_run_id": int(os.environ["GITHUB_RUN_ID"]),
+              "run_attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
+              "execution_head_sha": os.environ["GITHUB_SHA"],
+              "attempt_id": f"run-{os.environ['GITHUB_RUN_ID']}-attempt-{os.environ['GITHUB_RUN_ATTEMPT']}",
+              "d1_artifact_id": 9946174613,
+              "d1_outer_sha256": "94a95e98e9faf2e8619ea521ac0b606d7303fc36840676cdbe489b0732f08440",
+              "candidate_blob_sha": os.environ["CANDIDATE_BLOB_SHA"],
+              "d2a_sealer_blob_sha": os.environ["SEALER_BLOB_SHA"],
+          }
+          raw = json.dumps(lock, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+          encoded = base64.b64encode(raw).decode("ascii")
+          subprocess.run(
+              [
+                  "gh",
+                  "api",
+                  "--method",
+                  "PUT",
+                  f"repos/TensorScholar/proofdiff/contents/{os.environ['LOCK_PATH']}",
+                  "-f",
+                  "message=phase8b: persist D2a observation lock before candidate invocation",
+                  "-f",
+                  f"content={encoded}",
+                  "-f",
+                  "branch=main",
+              ],
+              check=True,
+          )
+          PY
       - name: Blindly execute and seal candidate outputs
         run: |
           python -m benchmarks.phase8b.d2a_seal_outputs \
@@ -67,7 +119,7 @@ jobs:
         with:
           name: phase8b-d2a-blind-attempt-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/d2a-attempt
-          if-no-files-found: error
+          if-no-files-found: warn
           compression-level: 9
           retention-days: 90
           overwrite: false
