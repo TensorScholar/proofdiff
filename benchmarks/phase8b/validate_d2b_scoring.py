@@ -15,6 +15,7 @@ GATE_PATH = PHASE / "gate_d2b_scoring.json"
 GATE_B_PATH = PHASE / "gate_b.json"
 GATE_D_PATH = PHASE / "gate_d.json"
 OBSERVATION_PATH = PHASE / "gate_d2a_observation.json"
+STATIC_METHODS = ["static_component_v1", "path_rules_v1", "lexical_surface_v1"]
 EXPECTED_DEPENDENCIES = {
     "corpus": "benchmarks/phase8b/corpus.json",
     "gate_b": "benchmarks/phase8b/gate_b.json",
@@ -24,10 +25,23 @@ EXPECTED_DEPENDENCIES = {
     "candidate": "benchmarks/phase8b/big_candidate.py",
     "blind_runner": "benchmarks/phase8b/d2_blind_runner.py",
     "d2a_sealer": "benchmarks/phase8b/d2a_seal_outputs.py",
+    "d2a_workflow": ".github/workflows/phase8b-gate-d2a.yml",
+    "harness": "benchmarks/phase8b/harness.py",
+    "methods": "benchmarks/phase8b/methods.py",
+    "static_rules": "benchmarks/phase8b/static_rules.json",
+    "materialize_gate_d_inputs": "benchmarks/phase8b/materialize_gate_d_inputs.py",
+    "validate_gate_d_inputs": "benchmarks/phase8b/validate_gate_d_inputs.py",
+    "validate_corpus": "benchmarks/phase8b/validate_corpus.py",
+    "validate_gate_b": "benchmarks/phase8b/validate_gate_b.py",
+    "validate_gate_d": "benchmarks/phase8b/validate_gate_d.py",
+    "validate_gate_d1": "benchmarks/phase8b/validate_gate_d1.py",
+    "validate_d2_preflight": "benchmarks/phase8b/validate_d2_preflight.py",
+    "validate_d2a_authorization": "benchmarks/phase8b/validate_d2a_authorization.py",
+    "validate_d2a_observation": "benchmarks/phase8b/validate_d2a_observation.py",
     "d2b_scorer": "benchmarks/phase8b/d2b_score.py",
+    "validate_d2b_scoring": "benchmarks/phase8b/validate_d2b_scoring.py",
     "d2b_workflow": ".github/workflows/phase8b-gate-d2b.yml",
 }
-STATIC_METHODS = ["static_component_v1", "path_rules_v1", "lexical_surface_v1"]
 
 
 def _load_json(path: Path) -> dict[str, Any]:
@@ -58,6 +72,26 @@ def _imported_modules(path: Path) -> set[str]:
     return modules
 
 
+def _validate_dependency_closure(findings: list[str], record: dict[str, Any]) -> None:
+    deps = record.get("frozen_dependencies")
+    if not isinstance(deps, dict):
+        findings.append("frozen_dependencies must be object")
+        return
+    _expect(findings, set(deps) == set(EXPECTED_DEPENDENCIES), "D2b frozen dependency set drifted")
+    for name, relpath in EXPECTED_DEPENDENCIES.items():
+        item = deps.get(name)
+        if not isinstance(item, dict):
+            findings.append(f"missing dependency {name}")
+            continue
+        path = ROOT / relpath
+        _expect(findings, item.get("path") == relpath, f"{name}: path drifted")
+        _expect(
+            findings,
+            path.is_file() and item.get("git_blob_sha") == _git_blob_sha(path),
+            f"{name}: Git blob identity drifted",
+        )
+
+
 def validate_scoring(record: dict[str, Any]) -> list[str]:
     findings: list[str] = []
     gate_b = _load_json(GATE_B_PATH)
@@ -65,7 +99,7 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
     observation = _load_json(OBSERVATION_PATH)
     findings.extend(f"observation: {finding}" for finding in validate_observation(observation))
 
-    _expect(findings, record.get("schema_version") == "1.0", "schema_version must be 1.0")
+    _expect(findings, record.get("schema_version") == "1.1", "schema_version must be 1.1")
     _expect(findings, record.get("phase") == "8B", "phase must be 8B")
     _expect(findings, record.get("gate") == "D", "gate must be D")
     _expect(findings, record.get("subgate") == "D2b-scoring", "subgate must be D2b-scoring")
@@ -82,22 +116,7 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
     elif status == "ready":
         _expect(findings, record.get("d2b_unblind_authorized") is True, "ready scoring must authorize only frozen D2b")
 
-    deps = record.get("frozen_dependencies")
-    if not isinstance(deps, dict):
-        return [*findings, "frozen_dependencies must be object"]
-    _expect(findings, set(deps) == set(EXPECTED_DEPENDENCIES), "D2b frozen dependency set drifted")
-    for name, relpath in EXPECTED_DEPENDENCIES.items():
-        item = deps.get(name)
-        if not isinstance(item, dict):
-            findings.append(f"missing dependency {name}")
-            continue
-        path = ROOT / relpath
-        _expect(findings, item.get("path") == relpath, f"{name}: path drifted")
-        _expect(
-            findings,
-            path.is_file() and item.get("git_blob_sha") == _git_blob_sha(path),
-            f"{name}: Git blob identity drifted",
-        )
+    _validate_dependency_closure(findings, record)
 
     registry = record.get("pre_observation_registry")
     if not isinstance(registry, dict):
@@ -115,6 +134,11 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
                 "pre-observation registry blob drifted before observation",
             )
         _expect(findings, registry.get("status") == "unobserved", "preregistered observation status must remain unobserved")
+        _expect(
+            findings,
+            registry.get("future_mutation") == "only_preregistered_state_and_append_only_attempt_metadata_may_change",
+            "observation-registry future mutation contract drifted",
+        )
 
     boundary = record.get("unblind_boundary")
     if not isinstance(boundary, dict):
@@ -123,6 +147,7 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
         for field in (
             "D2a_output_commitment_required_before_ground_truth_join",
             "D2a_outer_archive_sha_required_before_extraction",
+            "full_attempt_history_required_in_result",
         ):
             _expect(findings, boundary.get(field) is True, f"unblind boundary must require {field}")
         for field in (
@@ -151,8 +176,7 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
         _expect(findings, strongest.get("candidates") == STATIC_METHODS, "static comparator candidate set drifted")
         _expect(
             findings,
-            strongest.get("eligibility")
-            == {"false_safe_critical_max": 0, "critical_recall_min": 1.0},
+            strongest.get("eligibility") == {"false_safe_critical_max": 0, "critical_recall_min": 1.0},
             "strongest-static safety eligibility drifted",
         )
         _expect(
@@ -191,11 +215,7 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
     else:
         _expect(findings, decision.get("protocol_failure") == "INVALID_EXPERIMENT", "protocol failure decision drifted")
         _expect(findings, decision.get("safety_failure") == "KILL_OR_NARROW_BIG", "safety kill rule drifted")
-        _expect(
-            findings,
-            decision.get("static_pareto_dominance") == "KILL_OR_NARROW_BIG",
-            "static Pareto kill rule drifted",
-        )
+        _expect(findings, decision.get("static_pareto_dominance") == "KILL_OR_NARROW_BIG", "static Pareto kill rule drifted")
         _expect(
             findings,
             decision.get("all_frozen_gates_pass") == "THESIS_SURVIVES_PHASE_8B_ONLY",
@@ -206,11 +226,7 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
     if not isinstance(novelty, dict):
         findings.append("novelty_boundary must be object")
     else:
-        _expect(
-            findings,
-            novelty.get("status") == "hypothesis_not_product_claim",
-            "novelty must remain a hypothesis before D2 evidence",
-        )
+        _expect(findings, novelty.get("status") == "hypothesis_not_product_claim", "novelty must remain a hypothesis before D2 evidence")
         _expect(
             findings,
             novelty.get("phase8b_success_scope")
@@ -231,11 +247,16 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
     scorer_path = ROOT / EXPECTED_DEPENDENCIES["d2b_scorer"]
     modules = _imported_modules(scorer_path)
     forbidden_modules = {"requests", "urllib", "socket", "random", "time"}
-    _expect(findings, not (modules & forbidden_modules), f"D2b scorer imports forbidden adaptive/network modules: {sorted(modules & forbidden_modules)}")
+    _expect(
+        findings,
+        not (modules & forbidden_modules),
+        f"D2b scorer imports forbidden adaptive/network modules: {sorted(modules & forbidden_modules)}",
+    )
     scorer_text = scorer_path.read_text(encoding="utf-8")
     _expect(findings, "headline_excess_reduction_vs_strongest_safe_static_min" in scorer_text, "scorer must read frozen headline threshold")
     _expect(findings, "minimum_repository_wins" in scorer_text, "scorer must read frozen repository-win threshold")
     _expect(findings, "minimum_family_wins" in scorer_text, "scorer must read frozen family-win threshold")
+    _expect(findings, 'observation["attempt_history"]' in scorer_text, "D2b result must preserve full registry attempt history")
     _expect(findings, "0.25" not in scorer_text, "scorer must not hard-code headline threshold outside Gate B")
 
     gate_b_scoring = gate_b.get("scoring", {})
