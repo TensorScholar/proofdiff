@@ -17,7 +17,7 @@ from benchmarks.phase8b.validate_gate_d_inputs import validate_manifest
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNNER_MODULE = "benchmarks.phase8b.d2_blind_runner"
-ATTEMPT_SCHEMA = "phase8b_d2a_attempt_v1"
+ATTEMPT_SCHEMA = "phase8b_d2a_attempt_v2"
 COMMITMENT_SCHEMA = "phase8b_d2a_output_commitment_v1"
 
 
@@ -109,6 +109,10 @@ def _invoke_once(raw: bytes) -> bytes:
     return completed.stdout
 
 
+def _persist_attempt(path: Path, attempt: dict[str, Any]) -> None:
+    path.write_bytes(_canonical_bytes(attempt))
+
+
 def seal_bundle_once(*, bundle_dir: Path, output_dir: Path, attempt_id: str) -> dict[str, Any]:
     manifest = _load_manifest(bundle_dir)
     output_dir.mkdir(parents=True, exist_ok=False)
@@ -120,18 +124,20 @@ def seal_bundle_once(*, bundle_dir: Path, output_dir: Path, attempt_id: str) -> 
         "status": "in_progress",
         "input_manifest_digest": manifest["input_manifest_digest"],
         "candidate_payload_bundle_digest": manifest["candidate_payload_bundle_digest"],
+        "invocations": [],
         "completed_outputs": [],
     }
     attempt_path = output_dir / "attempt.json"
-    attempt_path.write_bytes(_canonical_bytes(attempt))
+    _persist_attempt(attempt_path, attempt)
 
     rows = manifest.get("rows")
     if not isinstance(rows, list):
         raise ValueError("D1 manifest rows missing")
     ordered = sorted(rows, key=lambda row: (str(row.get("run_key")), str(row.get("direction"))))
     commitments: list[dict[str, Any]] = []
+    active_invocation: dict[str, Any] | None = None
     try:
-        for row in ordered:
+        for sequence, row in enumerate(ordered, start=1):
             payload_relpath = row.get("payload_relpath")
             if not isinstance(payload_relpath, str):
                 raise ValueError("D1 row payload_relpath missing")
@@ -139,6 +145,16 @@ def seal_bundle_once(*, bundle_dir: Path, output_dir: Path, attempt_id: str) -> 
             expected_input = row.get("candidate_payload_digest")
             if _sha256(raw) != expected_input:
                 raise ValueError(f"payload digest drift before invocation: {payload_relpath}")
+
+            active_invocation = {
+                "sequence": sequence,
+                "payload_relpath": payload_relpath,
+                "input_sha256": expected_input,
+                "status": "started",
+            }
+            attempt["invocations"].append(active_invocation)
+            _persist_attempt(attempt_path, attempt)
+
             output = _invoke_once(raw)
             parsed = json.loads(output)
             if parsed.get("input_sha256") != expected_input:
@@ -154,11 +170,18 @@ def seal_bundle_once(*, bundle_dir: Path, output_dir: Path, attempt_id: str) -> 
                 "output_bytes": len(output),
             }
             commitments.append(item)
+            active_invocation["status"] = "completed"
+            active_invocation["output_relpath"] = output_relpath
+            active_invocation["output_sha256"] = item["output_sha256"]
+            active_invocation["output_bytes"] = item["output_bytes"]
             attempt["completed_outputs"] = list(commitments)
-            attempt_path.write_bytes(_canonical_bytes(attempt))
+            _persist_attempt(attempt_path, attempt)
+            active_invocation = None
     except Exception:
+        if active_invocation is not None and active_invocation.get("status") == "started":
+            active_invocation["status"] = "failed"
         attempt["status"] = "failed"
-        attempt_path.write_bytes(_canonical_bytes(attempt))
+        _persist_attempt(attempt_path, attempt)
         raise
 
     commitment_core = {
@@ -175,7 +198,7 @@ def seal_bundle_once(*, bundle_dir: Path, output_dir: Path, attempt_id: str) -> 
     (output_dir / "output_commitment.json").write_bytes(_canonical_bytes(commitment))
     attempt["status"] = "sealed"
     attempt["output_commitment_digest"] = commitment["commitment_digest"]
-    attempt_path.write_bytes(_canonical_bytes(attempt))
+    _persist_attempt(attempt_path, attempt)
     return commitment
 
 
