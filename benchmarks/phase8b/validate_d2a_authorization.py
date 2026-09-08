@@ -67,10 +67,16 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
     )
 
     if status == "draft":
-        _expect(findings, record.get("d2_execution_authorized") is False, "draft authorization must not authorize D2")
+        _expect(
+            findings,
+            record.get("d2_execution_authorized") is False,
+            "draft authorization must not authorize D2",
+        )
     elif status == "ready":
         _expect(
-            findings, record.get("d2_execution_authorized") is True, "ready authorization must explicitly authorize D2a"
+            findings,
+            record.get("d2_execution_authorized") is True,
+            "ready authorization must explicitly authorize D2a",
         )
 
     dependencies = record.get("frozen_dependencies")
@@ -121,10 +127,26 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
     if not isinstance(artifact, dict):
         findings.append("frozen_input_artifact must be an object")
     else:
-        _expect(findings, artifact.get("workflow_run_id") == d1_artifact.get("workflow_run_id"), "D1 run drifted")
-        _expect(findings, artifact.get("artifact_id") == d1_artifact.get("artifact_id"), "D1 artifact ID drifted")
-        _expect(findings, artifact.get("artifact_name") == d1_artifact.get("artifact_name"), "D1 artifact name drifted")
-        _expect(findings, artifact.get("outer_sha256") == d1_artifact.get("sha256"), "D1 outer digest drifted")
+        _expect(
+            findings,
+            artifact.get("workflow_run_id") == d1_artifact.get("workflow_run_id"),
+            "D1 run drifted",
+        )
+        _expect(
+            findings,
+            artifact.get("artifact_id") == d1_artifact.get("artifact_id"),
+            "D1 artifact ID drifted",
+        )
+        _expect(
+            findings,
+            artifact.get("artifact_name") == d1_artifact.get("artifact_name"),
+            "D1 artifact name drifted",
+        )
+        _expect(
+            findings,
+            artifact.get("outer_sha256") == d1_artifact.get("sha256"),
+            "D1 outer digest drifted",
+        )
         _expect(
             findings,
             artifact.get("input_manifest_digest") == d1_bundle.get("input_manifest_digest"),
@@ -132,7 +154,8 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
         )
         _expect(
             findings,
-            artifact.get("candidate_payload_bundle_digest") == d1_bundle.get("candidate_payload_bundle_digest"),
+            artifact.get("candidate_payload_bundle_digest")
+            == d1_bundle.get("candidate_payload_bundle_digest"),
             "D1 payload bundle digest drifted",
         )
         _expect(
@@ -145,26 +168,47 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
     if not isinstance(contract, dict):
         findings.append("execution_contract must be an object")
     else:
-        _expect(findings, contract.get("trigger") == "workflow_dispatch_only", "D2a trigger must remain manual-only")
+        _expect(
+            findings,
+            contract.get("trigger") == "workflow_dispatch_only",
+            "D2a trigger must remain manual-only",
+        )
         _expect(
             findings,
             contract.get("authorization_phrase") == "PHASE8B_D2A_FIRST_OBSERVATION_V1",
             "D2a authorization phrase drifted",
         )
-        _expect(findings, contract.get("candidate_invocations_per_payload_per_attempt") == 1, "D2a must invoke once")
+        _expect(
+            findings,
+            contract.get("candidate_invocations_per_payload_per_attempt") == 1,
+            "D2a must invoke once",
+        )
         for field in (
             "input_rematerialization_forbidden",
             "outer_artifact_digest_verification_required",
             "safe_extraction_required",
             "closed_set_D1_validation_required_before_invocation",
+            "durable_observation_lock_required_before_invocation",
             "per_output_hash_required",
             "closed_set_output_commitment_required",
+            "invocation_start_ledger_required",
             "partial_attempt_preservation_required",
             "output_replacement_forbidden",
         ):
             _expect(findings, contract.get(field) is True, f"D2a contract must require {field}")
+        _expect(
+            findings,
+            contract.get("durable_observation_lock_path") == "benchmarks/phase8b/d2a_observation_lock.json",
+            "D2a durable observation lock path drifted",
+        )
+        _expect(
+            findings,
+            contract.get("durable_observation_lock_write_scope") == "create_only_fixed_path_on_main",
+            "D2a durable observation lock write scope drifted",
+        )
         for field in (
             "candidate_network_access",
+            "candidate_repository_write_token_access",
             "candidate_evaluator_metadata_access",
             "ground_truth_access_during_D2a",
             "baseline_scoring_during_D2a",
@@ -177,34 +221,97 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
     if not isinstance(semantics, dict):
         findings.append("first_observation_semantics must be an object")
     else:
+        boundary = "first historical/control blind runner invocation"
         _expect(
             findings,
-            semantics.get("observation_lock_starts_at") == "first historical/control blind runner invocation",
+            semantics.get("observation_lock_committed_before") == boundary,
+            "observation lock persistence boundary drifted",
+        )
+        _expect(
+            findings,
+            semantics.get("observation_lock_starts_at") == boundary,
             "observation-lock boundary drifted",
         )
-        _expect(findings, semantics.get("failed_partial_attempt_is_observation") is True, "partial failure must count")
-        _expect(findings, semantics.get("all_attempts_append_only") is True, "attempt history must be append-only")
+        _expect(
+            findings,
+            semantics.get("failed_partial_attempt_is_observation") is True,
+            "partial failure must count",
+        )
+        _expect(
+            findings,
+            semantics.get("identical_replay_only_for_infrastructure_recovery") is True,
+            "replay policy drifted",
+        )
+        _expect(
+            findings,
+            semantics.get("all_attempts_append_only") is True,
+            "attempt history must be append-only",
+        )
         _expect(
             findings,
             semantics.get("candidate_or_protocol_tuning_after_first_invocation") == "invalid_experiment",
             "candidate/protocol rescue tuning rule drifted",
+        )
+        _expect(
+            findings,
+            semantics.get("threshold_or_baseline_tuning_after_first_invocation") == "invalid_experiment",
+            "threshold/baseline rescue tuning rule drifted",
         )
 
     workflow = (ROOT / expected_paths["d2a_workflow"]).read_text(encoding="utf-8")
     _expect(findings, "workflow_dispatch:" in workflow, "D2a workflow must expose workflow_dispatch")
     _expect(findings, "pull_request:" not in workflow, "D2a workflow must not run on pull_request")
     _expect(findings, "push:" not in workflow, "D2a workflow must not run on push")
+    _expect(findings, "contents: write" in workflow, "D2a workflow must persist durable repository lock")
     _expect(findings, "9946174613" in workflow, "D2a workflow must pin the D1 artifact ID")
-    _expect(findings, str(artifact.get("outer_sha256")) in workflow, "D2a workflow must pin the D1 outer digest")
-    _expect(findings, str(contract.get("authorization_phrase")) in workflow, "D2a workflow must require frozen phrase")
+    _expect(
+        findings,
+        str(artifact.get("outer_sha256")) in workflow,
+        "D2a workflow must pin the D1 outer digest",
+    )
+    _expect(
+        findings,
+        str(contract.get("authorization_phrase")) in workflow,
+        "D2a workflow must require frozen phrase",
+    )
+    _expect(
+        findings,
+        "validate_d2a_observation.py --require-unobserved" in workflow,
+        "D2a workflow must fail closed if observation is no longer unobserved",
+    )
+    _expect(
+        findings,
+        "benchmarks/phase8b/d2a_observation_lock.json" in workflow,
+        "D2a workflow must create the frozen observation lock path",
+    )
+    _expect(
+        findings,
+        "gh" in workflow and "--method" in workflow and "PUT" in workflow and "branch=main" in workflow,
+        "D2a workflow must create the lock on main through create-only contents semantics",
+    )
+    _expect(findings, 'test "$GITHUB_REF_NAME" = "main"' in workflow, "D2a workflow must run only on main")
     _expect(findings, "if: always()" in workflow, "D2a workflow must preserve partial attempts on failure")
 
-    sealer_modules = _imported_modules(ROOT / expected_paths["d2a_sealer"])
+    sealer_path = ROOT / expected_paths["d2a_sealer"]
+    sealer_modules = _imported_modules(sealer_path)
     forbidden = {"corpus", "gate_b", "methods", "ground_truth"}
     leaked = sorted(module for module in sealer_modules if any(fragment in module for fragment in forbidden))
     _expect(findings, not leaked, f"D2a sealer imports scoring/ground-truth modules: {leaked}")
     _expect(
-        findings, "benchmarks.phase8b.d2_blind_runner" not in sealer_modules, "sealer must invoke runner as process"
+        findings,
+        "benchmarks.phase8b.d2_blind_runner" not in sealer_modules,
+        "sealer must invoke runner as process",
+    )
+    sealer_text = sealer_path.read_text(encoding="utf-8")
+    _expect(
+        findings,
+        '"invocations": []' in sealer_text and '"status": "started"' in sealer_text,
+        "D2a sealer must persist invocation-start ledger",
+    )
+    _expect(
+        findings,
+        "GH_TOKEN" not in sealer_text,
+        "D2a sealer must not expose repository write token to candidate execution",
     )
 
     novelty = record.get("novelty_boundary")
@@ -218,7 +325,8 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
         )
         _expect(
             findings,
-            novelty.get("commit_before_score_is") == "experimental_integrity_mechanism_not_market_novelty_claim",
+            novelty.get("commit_before_score_is")
+            == "experimental_integrity_mechanism_not_market_novelty_claim",
             "commit-before-score must not be promoted as market novelty",
         )
 
