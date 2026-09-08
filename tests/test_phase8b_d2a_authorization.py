@@ -56,6 +56,32 @@ def test_authorization_rejects_weakened_first_observation_contract() -> None:
     assert any("partial failure must count" in finding for finding in auth.validate_authorization(record))
 
 
+def test_authorization_rejects_weakened_durable_lock_or_invocation_ledger() -> None:
+    record = copy.deepcopy(_record())
+    record["execution_contract"]["durable_observation_lock_required_before_invocation"] = False
+    assert any(
+        "must require durable_observation_lock_required_before_invocation" in finding
+        for finding in auth.validate_authorization(record)
+    )
+
+    record = copy.deepcopy(_record())
+    record["execution_contract"]["invocation_start_ledger_required"] = False
+    assert any(
+        "must require invocation_start_ledger_required" in finding for finding in auth.validate_authorization(record)
+    )
+
+    record = copy.deepcopy(_record())
+    record["execution_contract"]["candidate_repository_write_token_access"] = True
+    assert any(
+        "must forbid candidate_repository_write_token_access" in finding
+        for finding in auth.validate_authorization(record)
+    )
+
+    record = copy.deepcopy(_record())
+    record["first_observation_semantics"]["observation_lock_committed_before"] = "after first invocation"
+    assert any("observation lock persistence boundary drifted" in finding for finding in auth.validate_authorization(record))
+
+
 def test_authorization_rejects_premature_unblock_or_novelty_overclaim() -> None:
     record = copy.deepcopy(_record())
     record["next_gate"]["state"] = "authorized"
