@@ -548,7 +548,7 @@ def score_experiment(
         "input_manifest_digest": manifest["input_manifest_digest"],
         "started_at": observed["started_at"],
         "completed_at": observed["completed_at"],
-        "attempt_history": [d2a_meta["attempt"]],
+        "attempt_history": observation["attempt_history"],
         "d2a_output_commitment": d2a_meta["commitment"],
         "per_case_direction_candidate_outputs": candidate_units,
         "per_method_raw_outputs": baseline_raw,
@@ -610,6 +610,25 @@ def score_archives(
         for field in ("output_count", "output_bundle_digest", "commitment_digest"):
             if observed.get(field) != commitment.get(field):
                 raise ValueError(f"D2a observation registry {field} does not match sealed artifact")
+
+        history = observation.get("attempt_history")
+        if not isinstance(history, list) or not history:
+            raise ValueError("sealed D2a observation registry requires append-only attempt history")
+        terminal = history[-1]
+        attempt = d2a_meta["attempt"]
+        if not isinstance(terminal, dict) or terminal.get("state") != "sealed":
+            raise ValueError("D2a observation history does not end in sealed attempt")
+        if terminal.get("attempt_id") != attempt.get("attempt_id"):
+            raise ValueError("D2a terminal attempt identity does not match sealed artifact")
+        invocations = attempt.get("invocations")
+        completed_outputs = attempt.get("completed_outputs")
+        if not isinstance(invocations, list) or not isinstance(completed_outputs, list):
+            raise ValueError("D2a sealed artifact attempt ledger missing")
+        if terminal.get("candidate_invocation_count_started") != len(invocations):
+            raise ValueError("D2a terminal started-invocation count does not match sealed artifact")
+        if terminal.get("completed_output_count") != len(completed_outputs):
+            raise ValueError("D2a terminal completed-output count does not match sealed artifact")
+
         return score_experiment(
             manifest=manifest,
             payloads=payloads,
