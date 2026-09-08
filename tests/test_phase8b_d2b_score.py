@@ -198,7 +198,18 @@ def test_synthetic_nondiscriminating_case_cannot_be_reported_as_phase8b_win() ->
             },
         }
     }
-    observation = {"observed_execution": {"started_at": "start", "completed_at": "end"}}
+    history = [
+        {
+            "attempt_id": "run-1-attempt-1",
+            "state": "sealed",
+            "candidate_invocation_count_started": 46,
+            "completed_output_count": 46,
+        }
+    ]
+    observation = {
+        "attempt_history": history,
+        "observed_execution": {"started_at": "start", "completed_at": "end"},
+    }
     result = score.score_experiment(
         manifest=manifest,
         payloads=payloads,
@@ -210,5 +221,6 @@ def test_synthetic_nondiscriminating_case_cannot_be_reported_as_phase8b_win() ->
         observation=observation,
         d2a_meta={"attempt": {"status": "sealed"}, "commitment": {"status": "sealed"}},
     )
+    assert result["attempt_history"] == history
     assert result["aggregate_scores"]["headline_excess_reduction_vs_strongest_safe_static"] == 0.0
     assert result["final_phase8b_decision"] == "NO_DIFFERENTIATION_CLAIM"
