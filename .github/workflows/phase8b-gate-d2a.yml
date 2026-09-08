@@ -46,18 +46,19 @@ jobs:
       - name: Verify D1 outer identity before observation lock
         run: |
           echo "94a95e98e9faf2e8619ea521ac0b606d7303fc36840676cdbe489b0732f08440  $RUNNER_TEMP/d1.zip" | sha256sum -c -
-      - name: Persist irreversible repository observation lock before candidate invocation
+      - name: Commit irreversible observation lock from exact execution head
         env:
           GH_TOKEN: ${{ github.token }}
           LOCK_PATH: benchmarks/phase8b/d2a_observation_lock.json
           CANDIDATE_BLOB_SHA: c4668c5fb3e2e4f299d5d6a3b3adb0accbe68817
           SEALER_BLOB_SHA: 22ac24a486602dfb9ec65f0ee25990938057c69b
         run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test ! -e "$LOCK_PATH"
           python - <<'PY'
-          import base64
           import json
           import os
-          import subprocess
+          from pathlib import Path
 
           lock = {
               "schema_version": "phase8b_d2a_observation_lock_v1",
@@ -74,25 +75,15 @@ jobs:
               "candidate_blob_sha": os.environ["CANDIDATE_BLOB_SHA"],
               "d2a_sealer_blob_sha": os.environ["SEALER_BLOB_SHA"],
           }
-          raw = json.dumps(lock, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
-          encoded = base64.b64encode(raw).decode("ascii")
-          subprocess.run(
-              [
-                  "gh",
-                  "api",
-                  "--method",
-                  "PUT",
-                  f"repos/TensorScholar/proofdiff/contents/{os.environ['LOCK_PATH']}",
-                  "-f",
-                  "message=phase8b: persist D2a observation lock before candidate invocation",
-                  "-f",
-                  f"content={encoded}",
-                  "-f",
-                  "branch=main",
-              ],
-              check=True,
-          )
+          raw = json.dumps(lock, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n"
+          Path(os.environ["LOCK_PATH"]).write_text(raw, encoding="ascii")
           PY
+          git add -- "$LOCK_PATH"
+          test "$(git diff --cached --name-only)" = "$LOCK_PATH"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "phase8b: persist D2a observation lock before candidate invocation"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/TensorScholar/proofdiff.git" HEAD:main
       - name: Blindly execute and seal candidate outputs
         run: |
           python -m benchmarks.phase8b.d2a_seal_outputs \
