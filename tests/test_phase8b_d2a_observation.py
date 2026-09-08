@@ -33,7 +33,13 @@ def _attempt(*, state: str, started: int, completed: int) -> dict[str, object]:
 
 def _write_lock(path: Path, record: dict[str, object]) -> None:
     expected = record["expected_frozen_inputs"]
-    attempt = record["attempt_history"][0]
+    history = record["attempt_history"]
+    attempt = history[0] if history else {
+        "attempt_id": "run-123456-attempt-1",
+        "d2a_workflow_run_id": 123456,
+        "run_attempt": 1,
+        "execution_head_sha": "a" * 40,
+    }
     lock = {
         "schema_version": "phase8b_d2a_observation_lock_v1",
         "phase": "8B",
@@ -75,6 +81,30 @@ def test_current_observation_registry_is_valid_and_unobserved() -> None:
     assert record["observation_status"] == "unobserved"
     assert record["attempt_history"] == []
     assert observation.validate_observation(record) == []
+
+
+def test_unobserved_registry_accepts_valid_pre_invocation_reservation_lock(tmp_path: Path, monkeypatch) -> None:
+    record = copy.deepcopy(_record())
+    lock_path = tmp_path / "d2a_observation_lock.json"
+    _write_lock(lock_path, record)
+    monkeypatch.setattr(observation, "OBSERVATION_LOCK_PATH", lock_path)
+
+    assert observation.validate_observation(record) == []
+    assert record["historical_candidate_invocation_count"] == 0
+    assert record["attempt_history"] == []
+
+
+def test_unobserved_reservation_lock_still_validates_frozen_identity(tmp_path: Path, monkeypatch) -> None:
+    record = copy.deepcopy(_record())
+    lock_path = tmp_path / "d2a_observation_lock.json"
+    _write_lock(lock_path, record)
+    lock = json.loads(lock_path.read_text())
+    lock["candidate_blob_sha"] = "0" * 40
+    lock_path.write_text(json.dumps(lock), encoding="utf-8")
+    monkeypatch.setattr(observation, "OBSERVATION_LOCK_PATH", lock_path)
+
+    findings = observation.validate_observation(record)
+    assert any("observation lock candidate blob drifted" in finding for finding in findings)
 
 
 def test_unobserved_registry_rejects_any_observed_result_metadata() -> None:
