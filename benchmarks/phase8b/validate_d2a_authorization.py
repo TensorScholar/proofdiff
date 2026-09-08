@@ -203,8 +203,14 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
         )
         _expect(
             findings,
-            contract.get("durable_observation_lock_write_scope") == "create_only_fixed_path_on_main",
+            contract.get("durable_observation_lock_write_scope")
+            == "fast_forward_commit_from_exact_execution_head_to_main",
             "D2a durable observation lock write scope drifted",
+        )
+        _expect(
+            findings,
+            contract.get("main_movement_between_validation_and_lock") == "fail_closed_non_fast_forward_push",
+            "D2a main-movement race policy drifted",
         )
         for field in (
             "candidate_network_access",
@@ -286,8 +292,33 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
     )
     _expect(
         findings,
-        "gh" in workflow and "--method" in workflow and "PUT" in workflow and "branch=main" in workflow,
-        "D2a workflow must create the lock on main through create-only contents semantics",
+        'test "$(git rev-parse HEAD)" = "$GITHUB_SHA"' in workflow,
+        "D2a workflow must bind observation lock parent to exact execution head",
+    )
+    _expect(
+        findings,
+        'test ! -e "$LOCK_PATH"' in workflow,
+        "D2a workflow must refuse to overwrite an existing observation lock",
+    )
+    _expect(
+        findings,
+        'test "$(git diff --cached --name-only)" = "$LOCK_PATH"' in workflow,
+        "D2a workflow must stage only the observation lock",
+    )
+    _expect(
+        findings,
+        "git commit -m \"phase8b: persist D2a observation lock before candidate invocation\"" in workflow,
+        "D2a workflow must commit observation lock before candidate invocation",
+    )
+    _expect(
+        findings,
+        "HEAD:main" in workflow,
+        "D2a workflow must fast-forward exact lock commit to main",
+    )
+    _expect(
+        findings,
+        "--method" not in workflow and "branch=main" not in workflow,
+        "D2a workflow must not use latest-main Contents API lock semantics",
     )
     _expect(findings, 'test "$GITHUB_REF_NAME" = "main"' in workflow, "D2a workflow must run only on main")
     _expect(findings, "if: always()" in workflow, "D2a workflow must preserve partial attempts on failure")
