@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "phase": "8B",
   "gate": "D",
   "subgate": "D2a-observation",
@@ -15,8 +15,11 @@
     "expected_output_count": 46,
     "candidate_blob_sha": "c4668c5fb3e2e4f299d5d6a3b3adb0accbe68817",
     "blind_runner_blob_sha": "6ca737c4fcd7a755e6e1d67b8b483e4e65f50a2b",
-    "d2a_sealer_blob_sha": "62833c69ee3bda3a0a3b822749adcd2a14e130b0"
+    "d2a_sealer_blob_sha": "22ac24a486602dfb9ec65f0ee25990938057c69b",
+    "d2a_workflow_blob_sha": "8b0d881ef6d79d21bd39111350a7911aa07f2bf7",
+    "observation_lock_path": "benchmarks/phase8b/d2a_observation_lock.json"
   },
+  "attempt_history": [],
   "observed_execution": {
     "d2a_workflow_run_id": null,
     "run_attempt": null,
@@ -33,9 +36,15 @@
   "post_observation_mutation_contract": {
     "state_transition": "unobserved_to_partial_observed_or_sealed_once",
     "partial_observed_meaning": "at_least_one_historical_or_control_candidate_invocation_started_but_no_complete_output_commitment_exists",
+    "durable_observation_lock_created_before_candidate_invocation": true,
+    "durable_observation_lock_path": "benchmarks/phase8b/d2a_observation_lock.json",
+    "durable_observation_lock_overwrite_or_deletion": "invalid_experiment",
+    "attempt_history_semantics": "append_only_in_invocation_order",
+    "historical_candidate_invocation_count_semantics": "sum_candidate_invocations_started_across_all_attempts",
     "mutable_paths": [
       "$.observation_status",
       "$.historical_candidate_invocation_count",
+      "$.attempt_history append_only",
       "$.observed_execution.d2a_workflow_run_id",
       "$.observed_execution.run_attempt",
       "$.observed_execution.execution_head_sha",
@@ -58,6 +67,6 @@
   "next_gate": {
     "id": "D2b-unblind-scoring",
     "state": "blocked",
-    "condition": "D2a must be separately authorized after D2b scorer freeze. A complete sealed D2a commitment is required for D2b; a partial_observed state locks the experiment and cannot be reclassified as unobserved."
+    "condition": "D2a must be separately authorized after D2b scorer freeze. A complete sealed D2a commitment is required for D2b; a durable observation lock or partial_observed state permanently ends the unobserved state."
   }
 }
