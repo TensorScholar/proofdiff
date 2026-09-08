@@ -16,7 +16,7 @@
     "candidate_blob_sha": "c4668c5fb3e2e4f299d5d6a3b3adb0accbe68817",
     "blind_runner_blob_sha": "6ca737c4fcd7a755e6e1d67b8b483e4e65f50a2b",
     "d2a_sealer_blob_sha": "22ac24a486602dfb9ec65f0ee25990938057c69b",
-    "d2a_workflow_blob_sha": "8b0d881ef6d79d21bd39111350a7911aa07f2bf7",
+    "d2a_workflow_blob_sha": "dfe352569a20d075a5440a4a36907cd68201d2ad",
     "observation_lock_path": "benchmarks/phase8b/d2a_observation_lock.json"
   },
   "attempt_history": [],
