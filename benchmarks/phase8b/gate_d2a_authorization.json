@@ -28,13 +28,13 @@
       "git_blob_sha": "6ca737c4fcd7a755e6e1d67b8b483e4e65f50a2b"
     },
     "d2a_sealer": {
-      "id": "phase8b_d2a_sealer_v1",
+      "id": "phase8b_d2a_sealer_v2",
       "path": "benchmarks/phase8b/d2a_seal_outputs.py",
-      "git_blob_sha": "62833c69ee3bda3a0a3b822749adcd2a14e130b0"
+      "git_blob_sha": "22ac24a486602dfb9ec65f0ee25990938057c69b"
     },
     "d2a_workflow": {
       "path": ".github/workflows/phase8b-gate-d2a.yml",
-      "git_blob_sha": "94a3419d902c3a0d54306d48ed43443afa1c41f9"
+      "git_blob_sha": "8b0d881ef6d79d21bd39111350a7911aa07f2bf7"
     }
   },
   "frozen_input_artifact": {
@@ -54,18 +54,24 @@
     "outer_artifact_digest_verification_required": true,
     "safe_extraction_required": true,
     "closed_set_D1_validation_required_before_invocation": true,
+    "durable_observation_lock_required_before_invocation": true,
+    "durable_observation_lock_path": "benchmarks/phase8b/d2a_observation_lock.json",
+    "durable_observation_lock_write_scope": "create_only_fixed_path_on_main",
     "candidate_network_access": false,
+    "candidate_repository_write_token_access": false,
     "candidate_evaluator_metadata_access": false,
     "ground_truth_access_during_D2a": false,
     "baseline_scoring_during_D2a": false,
     "aggregate_scoring_during_D2a": false,
     "per_output_hash_required": true,
     "closed_set_output_commitment_required": true,
+    "invocation_start_ledger_required": true,
     "partial_attempt_preservation_required": true,
     "output_replacement_forbidden": true,
     "D2b_unblind_before_sealed_commitment": false
   },
   "first_observation_semantics": {
+    "observation_lock_committed_before": "first historical/control blind runner invocation",
     "observation_lock_starts_at": "first historical/control blind runner invocation",
     "failed_partial_attempt_is_observation": true,
     "identical_replay_only_for_infrastructure_recovery": true,
