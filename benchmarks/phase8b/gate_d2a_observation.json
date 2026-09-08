@@ -38,6 +38,7 @@
     "partial_observed_meaning": "at_least_one_historical_or_control_candidate_invocation_started_but_no_complete_output_commitment_exists",
     "durable_observation_lock_created_before_candidate_invocation": true,
     "durable_observation_lock_path": "benchmarks/phase8b/d2a_observation_lock.json",
+    "durable_observation_lock_semantics": "pre_invocation_reservation_blocks_new_first_observation_but_does_not_by_itself_increment_candidate_invocation_count",
     "durable_observation_lock_overwrite_or_deletion": "invalid_experiment",
     "attempt_history_semantics": "append_only_in_invocation_order",
     "historical_candidate_invocation_count_semantics": "sum_candidate_invocations_started_across_all_attempts",
@@ -67,6 +68,6 @@
   "next_gate": {
     "id": "D2b-unblind-scoring",
     "state": "blocked",
-    "condition": "D2a must be separately authorized after D2b scorer freeze. A complete sealed D2a commitment is required for D2b; a durable observation lock or partial_observed state permanently ends the unobserved state."
+    "condition": "D2a must be separately authorized after D2b scorer freeze. A durable observation lock blocks a new first-observation attempt; D2b additionally requires a complete sealed D2a commitment and sealed observation registry."
   }
 }
