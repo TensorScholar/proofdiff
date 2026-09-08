@@ -168,6 +168,12 @@ def _validate_mutation_contract(findings: list[str], record: dict[str, Any], exp
     )
     _expect(
         findings,
+        mutation.get("durable_observation_lock_semantics")
+        == "pre_invocation_reservation_blocks_new_first_observation_but_does_not_by_itself_increment_candidate_invocation_count",
+        "durable observation lock reservation semantics drifted",
+    )
+    _expect(
+        findings,
         mutation.get("durable_observation_lock_overwrite_or_deletion") == "invalid_experiment",
         "observation lock mutation rule drifted",
     )
@@ -387,10 +393,10 @@ def _validate_lock(
     expected: dict[str, Any],
     history: list[dict[str, Any]],
 ) -> None:
-    if status == "unobserved":
-        _expect(findings, not OBSERVATION_LOCK_PATH.exists(), "unobserved registry is invalid once durable observation lock exists")
+    if status == "unobserved" and not OBSERVATION_LOCK_PATH.exists():
         return
-    _expect(findings, OBSERVATION_LOCK_PATH.is_file(), "observed registry requires durable observation lock file")
+    if status in {"partial_observed", "sealed"}:
+        _expect(findings, OBSERVATION_LOCK_PATH.is_file(), "observed registry requires durable observation lock file")
     if not OBSERVATION_LOCK_PATH.is_file():
         return
 
