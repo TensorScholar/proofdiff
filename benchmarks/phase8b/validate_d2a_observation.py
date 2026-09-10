@@ -169,7 +169,10 @@ def _validate_mutation_contract(findings: list[str], record: dict[str, Any], exp
     _expect(
         findings,
         mutation.get("durable_observation_lock_semantics")
-        == "pre_invocation_reservation_blocks_new_first_observation_but_does_not_by_itself_increment_candidate_invocation_count",
+        == (
+            "pre_invocation_reservation_blocks_new_first_observation_"
+            "but_does_not_by_itself_increment_candidate_invocation_count"
+        ),
         "durable observation lock reservation semantics drifted",
     )
     _expect(
