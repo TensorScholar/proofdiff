@@ -34,12 +34,16 @@ def _attempt(*, state: str, started: int, completed: int) -> dict[str, object]:
 def _write_lock(path: Path, record: dict[str, object]) -> None:
     expected = record["expected_frozen_inputs"]
     history = record["attempt_history"]
-    attempt = history[0] if history else {
-        "attempt_id": "run-123456-attempt-1",
-        "d2a_workflow_run_id": 123456,
-        "run_attempt": 1,
-        "execution_head_sha": "a" * 40,
-    }
+    attempt = (
+        history[0]
+        if history
+        else {
+            "attempt_id": "run-123456-attempt-1",
+            "d2a_workflow_run_id": 123456,
+            "run_attempt": 1,
+            "execution_head_sha": "a" * 40,
+        }
+    )
     lock = {
         "schema_version": "phase8b_d2a_observation_lock_v1",
         "phase": "8B",
@@ -129,9 +133,7 @@ def test_registry_rejects_mutation_contract_expansion() -> None:
     assert any("mutable path allowlist drifted" in finding for finding in findings)
 
 
-def test_partial_observed_state_is_structurally_accepted_with_durable_lock(
-    tmp_path: Path, monkeypatch
-) -> None:
+def test_partial_observed_state_is_structurally_accepted_with_durable_lock(tmp_path: Path, monkeypatch) -> None:
     record = copy.deepcopy(_record())
     record["observation_status"] = "partial_observed"
     attempt = _attempt(state="partial", started=2, completed=1)

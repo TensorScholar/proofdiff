@@ -254,7 +254,11 @@ def _validate_attempt(findings: list[str], attempt: dict[str, Any], index: int, 
 
     if state == "partial":
         _expect(findings, attempt.get("commitment_digest") is None, f"{prefix} partial attempt has commitment")
-        _expect(findings, attempt.get("output_bundle_digest") is None, f"{prefix} partial attempt has output bundle commitment")
+        _expect(
+            findings,
+            attempt.get("output_bundle_digest") is None,
+            f"{prefix} partial attempt has output bundle commitment",
+        )
     elif state == "sealed":
         _expect(findings, started == expected_count, f"{prefix} sealed attempt must start every frozen payload")
         _expect(findings, completed == expected_count, f"{prefix} sealed attempt must complete every frozen payload")
@@ -319,7 +323,11 @@ def _validate_history(
     elif status == "partial_observed":
         _expect(findings, bool(history), "partial_observed registry requires attempt history")
         if history:
-            _expect(findings, history[-1].get("state") == "partial", "partial_observed registry must end in a partial attempt")
+            _expect(
+                findings,
+                history[-1].get("state") == "partial",
+                "partial_observed registry must end in a partial attempt",
+            )
     elif status == "sealed":
         _expect(findings, bool(history), "sealed registry requires attempt history")
         if history:
@@ -401,7 +409,9 @@ def _validate_lock(
         return
 
     lock = _load_json(OBSERVATION_LOCK_PATH)
-    _expect(findings, lock.get("schema_version") == "phase8b_d2a_observation_lock_v1", "observation lock schema drifted")
+    _expect(
+        findings, lock.get("schema_version") == "phase8b_d2a_observation_lock_v1", "observation lock schema drifted"
+    )
     _expect(findings, lock.get("phase") == "8B", "observation lock phase drifted")
     _expect(findings, lock.get("gate") == "D", "observation lock gate drifted")
     _expect(findings, lock.get("subgate") == "D2a", "observation lock subgate drifted")
@@ -410,10 +420,22 @@ def _validate_lock(
         lock.get("lock_semantics") == "created_before_first_candidate_invocation_and_never_overwritten",
         "observation lock semantics drifted",
     )
-    _expect(findings, lock.get("d1_artifact_id") == expected.get("d1_artifact_id"), "observation lock D1 artifact drifted")
-    _expect(findings, lock.get("d1_outer_sha256") == expected.get("d1_outer_sha256"), "observation lock D1 digest drifted")
-    _expect(findings, lock.get("candidate_blob_sha") == expected.get("candidate_blob_sha"), "observation lock candidate blob drifted")
-    _expect(findings, lock.get("d2a_sealer_blob_sha") == expected.get("d2a_sealer_blob_sha"), "observation lock sealer blob drifted")
+    _expect(
+        findings, lock.get("d1_artifact_id") == expected.get("d1_artifact_id"), "observation lock D1 artifact drifted"
+    )
+    _expect(
+        findings, lock.get("d1_outer_sha256") == expected.get("d1_outer_sha256"), "observation lock D1 digest drifted"
+    )
+    _expect(
+        findings,
+        lock.get("candidate_blob_sha") == expected.get("candidate_blob_sha"),
+        "observation lock candidate blob drifted",
+    )
+    _expect(
+        findings,
+        lock.get("d2a_sealer_blob_sha") == expected.get("d2a_sealer_blob_sha"),
+        "observation lock sealer blob drifted",
+    )
     if history:
         first = history[0]
         for lock_field, attempt_field in (

@@ -111,9 +111,7 @@ def test_sealer_invokes_each_payload_once_and_commits_closed_set(
     assert attempt["output_commitment_digest"] == commitment["commitment_digest"]
 
 
-def test_invocation_start_is_persisted_before_runner_is_called(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_invocation_start_is_persisted_before_runner_is_called(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     bundle = tmp_path / "bundle"
     (bundle / "payloads").mkdir(parents=True)
     raw = _canonical({"value": "a"})

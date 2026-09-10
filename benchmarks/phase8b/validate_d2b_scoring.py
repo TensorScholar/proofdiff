@@ -110,7 +110,9 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
         record.get("historical_candidate_observation_state_at_scoring_preregistration") == "unobserved",
         "D2b scoring must have been preregistered before candidate observation",
     )
-    _expect(findings, record.get("preflight_data_source") == "synthetic_only", "D2b preflight must remain synthetic-only")
+    _expect(
+        findings, record.get("preflight_data_source") == "synthetic_only", "D2b preflight must remain synthetic-only"
+    )
     if status == "draft":
         _expect(findings, record.get("d2b_unblind_authorized") is False, "draft scoring must not authorize D2b unblind")
     elif status == "ready":
@@ -133,7 +135,9 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
                 registry.get("git_blob_sha_at_preregistration") == _git_blob_sha(OBSERVATION_PATH),
                 "pre-observation registry blob drifted before observation",
             )
-        _expect(findings, registry.get("status") == "unobserved", "preregistered observation status must remain unobserved")
+        _expect(
+            findings, registry.get("status") == "unobserved", "preregistered observation status must remain unobserved"
+        )
         _expect(
             findings,
             registry.get("future_mutation") == "only_preregistered_state_and_append_only_attempt_metadata_may_change",
@@ -189,15 +193,29 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
             ],
             "strongest-static ordering drifted",
         )
-        _expect(findings, frozen_strongest.get("primary_order") == "lowest_family_balanced_excess_selection", "Gate D primary comparator order drifted")
-        _expect(findings, frozen_strongest.get("tie_break_1") == "lowest_manual_interventions", "Gate D first tie break drifted")
-        _expect(findings, frozen_strongest.get("tie_break_2") == "lexicographic_method_id", "Gate D second tie break drifted")
+        _expect(
+            findings,
+            frozen_strongest.get("primary_order") == "lowest_family_balanced_excess_selection",
+            "Gate D primary comparator order drifted",
+        )
+        _expect(
+            findings,
+            frozen_strongest.get("tie_break_1") == "lowest_manual_interventions",
+            "Gate D first tie break drifted",
+        )
+        _expect(
+            findings,
+            frozen_strongest.get("tie_break_2") == "lexicographic_method_id",
+            "Gate D second tie break drifted",
+        )
 
     semantics = record.get("scoring_semantics")
     if not isinstance(semantics, dict):
         findings.append("scoring_semantics must be object")
     else:
-        _expect(findings, semantics.get("review_does_not_erase_recall_miss") is True, "REVIEW must not erase recall misses")
+        _expect(
+            findings, semantics.get("review_does_not_erase_recall_miss") is True, "REVIEW must not erase recall misses"
+        )
         _expect(
             findings,
             semantics.get("zero_static_excess_policy") == "differentiation_cannot_pass_from_headline_reduction",
@@ -215,7 +233,9 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
     else:
         _expect(findings, decision.get("protocol_failure") == "INVALID_EXPERIMENT", "protocol failure decision drifted")
         _expect(findings, decision.get("safety_failure") == "KILL_OR_NARROW_BIG", "safety kill rule drifted")
-        _expect(findings, decision.get("static_pareto_dominance") == "KILL_OR_NARROW_BIG", "static Pareto kill rule drifted")
+        _expect(
+            findings, decision.get("static_pareto_dominance") == "KILL_OR_NARROW_BIG", "static Pareto kill rule drifted"
+        )
         _expect(
             findings,
             decision.get("all_frozen_gates_pass") == "THESIS_SURVIVES_PHASE_8B_ONLY",
@@ -226,7 +246,11 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
     if not isinstance(novelty, dict):
         findings.append("novelty_boundary must be object")
     else:
-        _expect(findings, novelty.get("status") == "hypothesis_not_product_claim", "novelty must remain a hypothesis before D2 evidence")
+        _expect(
+            findings,
+            novelty.get("status") == "hypothesis_not_product_claim",
+            "novelty must remain a hypothesis before D2 evidence",
+        )
         _expect(
             findings,
             novelty.get("phase8b_success_scope")
@@ -240,8 +264,16 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
         _expect(findings, trigger not in workflow, f"D2b workflow must not contain {trigger}")
     _expect(findings, "PHASE8B_D2B_UNBLIND_V1" in workflow, "D2b frozen phrase missing")
     _expect(findings, "9946174613" in workflow, "D2b workflow must pin exact D1 artifact")
-    _expect(findings, "validate_d2a_observation.py --require-sealed" in workflow, "D2b must require sealed observation registry")
-    _expect(findings, "validate_d2a_authorization.py --require-ready" in workflow, "D2b must require ready D2a authorization")
+    _expect(
+        findings,
+        "validate_d2a_observation.py --require-sealed" in workflow,
+        "D2b must require sealed observation registry",
+    )
+    _expect(
+        findings,
+        "validate_d2a_authorization.py --require-ready" in workflow,
+        "D2b must require ready D2a authorization",
+    )
     _expect(findings, "benchmarks.phase8b.d2b_score" in workflow, "D2b workflow must invoke frozen scorer module")
 
     scorer_path = ROOT / EXPECTED_DEPENDENCIES["d2b_scorer"]
@@ -253,10 +285,18 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
         f"D2b scorer imports forbidden adaptive/network modules: {sorted(modules & forbidden_modules)}",
     )
     scorer_text = scorer_path.read_text(encoding="utf-8")
-    _expect(findings, "headline_excess_reduction_vs_strongest_safe_static_min" in scorer_text, "scorer must read frozen headline threshold")
+    _expect(
+        findings,
+        "headline_excess_reduction_vs_strongest_safe_static_min" in scorer_text,
+        "scorer must read frozen headline threshold",
+    )
     _expect(findings, "minimum_repository_wins" in scorer_text, "scorer must read frozen repository-win threshold")
     _expect(findings, "minimum_family_wins" in scorer_text, "scorer must read frozen family-win threshold")
-    _expect(findings, 'observation["attempt_history"]' in scorer_text, "D2b result must preserve full registry attempt history")
+    _expect(
+        findings,
+        'observation["attempt_history"]' in scorer_text,
+        "D2b result must preserve full registry attempt history",
+    )
     _expect(findings, "0.25" not in scorer_text, "scorer must not hard-code headline threshold outside Gate B")
 
     gate_b_scoring = gate_b.get("scoring", {})
@@ -265,8 +305,16 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
         gate_b_scoring.get("selectivity", {}).get("headline_excess_reduction_vs_strongest_safe_static_min") == 0.25,
         "frozen Gate B headline threshold drifted",
     )
-    _expect(findings, gate_b_scoring.get("selectivity", {}).get("minimum_repository_wins") == 3, "frozen Gate B repo-win threshold drifted")
-    _expect(findings, gate_b_scoring.get("selectivity", {}).get("minimum_family_wins") == 5, "frozen Gate B family-win threshold drifted")
+    _expect(
+        findings,
+        gate_b_scoring.get("selectivity", {}).get("minimum_repository_wins") == 3,
+        "frozen Gate B repo-win threshold drifted",
+    )
+    _expect(
+        findings,
+        gate_b_scoring.get("selectivity", {}).get("minimum_family_wins") == 5,
+        "frozen Gate B family-win threshold drifted",
+    )
 
     next_gate = record.get("next_gate")
     _expect(

@@ -154,8 +154,7 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
         )
         _expect(
             findings,
-            artifact.get("candidate_payload_bundle_digest")
-            == d1_bundle.get("candidate_payload_bundle_digest"),
+            artifact.get("candidate_payload_bundle_digest") == d1_bundle.get("candidate_payload_bundle_digest"),
             "D1 payload bundle digest drifted",
         )
         _expect(
@@ -307,7 +306,7 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
     )
     _expect(
         findings,
-        "git commit -m \"phase8b: persist D2a observation lock before candidate invocation\"" in workflow,
+        'git commit -m "phase8b: persist D2a observation lock before candidate invocation"' in workflow,
         "D2a workflow must commit observation lock before candidate invocation",
     )
     _expect(
@@ -356,8 +355,7 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
         )
         _expect(
             findings,
-            novelty.get("commit_before_score_is")
-            == "experimental_integrity_mechanism_not_market_novelty_claim",
+            novelty.get("commit_before_score_is") == "experimental_integrity_mechanism_not_market_novelty_claim",
             "commit-before-score must not be promoted as market novelty",
         )
 

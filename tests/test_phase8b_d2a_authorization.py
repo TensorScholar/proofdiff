@@ -79,7 +79,9 @@ def test_authorization_rejects_weakened_durable_lock_or_invocation_ledger() -> N
 
     record = copy.deepcopy(_record())
     record["first_observation_semantics"]["observation_lock_committed_before"] = "after first invocation"
-    assert any("observation lock persistence boundary drifted" in finding for finding in auth.validate_authorization(record))
+    assert any(
+        "observation lock persistence boundary drifted" in finding for finding in auth.validate_authorization(record)
+    )
 
 
 def test_authorization_rejects_premature_unblock_or_novelty_overclaim() -> None:

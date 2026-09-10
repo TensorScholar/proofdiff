@@ -87,9 +87,7 @@ def _risk_at_least(value: str, threshold: str) -> bool:
 
 
 def _manual_interventions(method_id: str, rules: dict[str, Any]) -> int:
-    component = sum(
-        len(entries) for entries in rules.get("component_rules", {}).values() if isinstance(entries, list)
-    )
+    component = sum(len(entries) for entries in rules.get("component_rules", {}).values() if isinstance(entries, list))
     path = sum(len(entries) for entries in rules.get("path_rules", {}).values() if isinstance(entries, list))
     costs = {
         "full_suite": 0,
