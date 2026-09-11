@@ -30,11 +30,11 @@
     "d2a_sealer": {
       "id": "phase8b_d2a_sealer_v2",
       "path": "benchmarks/phase8b/d2a_seal_outputs.py",
-      "git_blob_sha": "22ac24a486602dfb9ec65f0ee25990938057c69b"
+      "git_blob_sha": "fb487c42f28877382d05ea8e1e693304250172c7"
     },
     "d2a_workflow": {
       "path": ".github/workflows/phase8b-gate-d2a.yml",
-      "git_blob_sha": "dfe352569a20d075a5440a4a36907cd68201d2ad"
+      "git_blob_sha": "998393b0ffcac547581f969fc7ac393db993ed30"
     }
   },
   "frozen_input_artifact": {
@@ -69,7 +69,12 @@
     "invocation_start_ledger_required": true,
     "partial_attempt_preservation_required": true,
     "output_replacement_forbidden": true,
-    "D2b_unblind_before_sealed_commitment": false
+    "D2b_unblind_before_sealed_commitment": false,
+    "durable_invocation_start_marker_required_before_candidate_subprocess": true,
+    "durable_invocation_start_marker_transport": "unique_annotated_git_tag",
+    "durable_invocation_start_marker_ref_prefix": "refs/tags/phase8b-d2a-start-v1/",
+    "d2b_scoring_preregistration_anchor_required_in_observation_lock": true,
+    "d2b_scoring_ready_required_before_observation_lock": true
   },
   "first_observation_semantics": {
     "observation_lock_committed_before": "first historical/control blind runner invocation",
@@ -78,7 +83,9 @@
     "identical_replay_only_for_infrastructure_recovery": true,
     "all_attempts_append_only": true,
     "candidate_or_protocol_tuning_after_first_invocation": "invalid_experiment",
-    "threshold_or_baseline_tuning_after_first_invocation": "invalid_experiment"
+    "threshold_or_baseline_tuning_after_first_invocation": "invalid_experiment",
+    "candidate_observation_boundary": "durable_invocation_start_marker_persisted_immediately_before_candidate_subprocess",
+    "marker_persisted_but_subprocess_not_confirmed_counts_as_observation": true
   },
   "novelty_boundary": {
     "status": "hypothesis_not_product_claim",

@@ -71,6 +71,20 @@ def test_authorization_rejects_weakened_durable_lock_or_invocation_ledger() -> N
     )
 
     record = copy.deepcopy(_record())
+    record["execution_contract"]["durable_invocation_start_marker_required_before_candidate_subprocess"] = False
+    assert any(
+        "durable_invocation_start_marker_required_before_candidate_subprocess" in finding
+        for finding in auth.validate_authorization(record)
+    )
+
+    record = copy.deepcopy(_record())
+    record["execution_contract"]["d2b_scoring_preregistration_anchor_required_in_observation_lock"] = False
+    assert any(
+        "d2b_scoring_preregistration_anchor_required_in_observation_lock" in finding
+        for finding in auth.validate_authorization(record)
+    )
+
+    record = copy.deepcopy(_record())
     record["execution_contract"]["candidate_repository_write_token_access"] = True
     assert any(
         "must forbid candidate_repository_write_token_access" in finding

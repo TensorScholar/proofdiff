@@ -99,3 +99,22 @@ def test_scoring_rejects_remaining_hypothesis_drift() -> None:
     record = copy.deepcopy(_record())
     record["novelty_boundary"]["remaining_hypothesis"] = "broader_market_novelty_claim"
     assert any("remaining hypothesis drifted" in finding for finding in scoring.validate_scoring(record))
+
+
+def test_scoring_rejects_durable_start_marker_or_environment_weakening() -> None:
+    record = copy.deepcopy(_record())
+    record["unblind_boundary"]["durable_invocation_start_markers_required_before_unblind"] = False
+    assert any(
+        "durable_invocation_start_markers_required_before_unblind" in finding
+        for finding in scoring.validate_scoring(record)
+    )
+
+    record = copy.deepcopy(_record())
+    record["unblind_boundary"]["d2b_preregistration_anchor_required_in_d2a_lock"] = False
+    assert any(
+        "d2b_preregistration_anchor_required_in_d2a_lock" in finding for finding in scoring.validate_scoring(record)
+    )
+
+    record = copy.deepcopy(_record())
+    record["execution_environment"]["runtime_dependency_install"] = "pip"
+    assert any("execution environment drifted" in finding for finding in scoring.validate_scoring(record))

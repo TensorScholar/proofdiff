@@ -29,8 +29,9 @@ jobs:
         run: |
           python benchmarks/phase8b/validate_gate_d.py --require-freeze-ready
           python benchmarks/phase8b/validate_gate_d1.py --require-freeze-ready
-          python benchmarks/phase8b/validate_d2_preflight.py --require-ready
+          python -m benchmarks.phase8b.validate_d2_preflight --require-ready
           python benchmarks/phase8b/validate_d2a_authorization.py --require-ready
+          python -m benchmarks.phase8b.validate_d2b_scoring --require-ready
           python benchmarks/phase8b/validate_d2a_observation.py --require-unobserved
       - name: Require explicit one-shot authorization phrase on main
         env:
@@ -51,14 +52,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           LOCK_PATH: benchmarks/phase8b/d2a_observation_lock.json
           CANDIDATE_BLOB_SHA: c4668c5fb3e2e4f299d5d6a3b3adb0accbe68817
-          SEALER_BLOB_SHA: 22ac24a486602dfb9ec65f0ee25990938057c69b
+          SEALER_BLOB_SHA: fb487c42f28877382d05ea8e1e693304250172c7
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test ! -e "$LOCK_PATH"
-          python - <<'PY'
+          python - <<'PYLOCK'
           import json
           import os
+          import subprocess
           from pathlib import Path
+
+          d2b_blob = subprocess.check_output(
+              ["git", "hash-object", "benchmarks/phase8b/gate_d2b_scoring.json"],
+              text=True,
+          ).strip()
 
           lock = {
               "schema_version": "phase8b_d2a_observation_lock_v1",
@@ -69,22 +76,103 @@ jobs:
               "workflow_run_id": int(os.environ["GITHUB_RUN_ID"]),
               "run_attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
               "execution_head_sha": os.environ["GITHUB_SHA"],
-              "attempt_id": f"run-{os.environ['GITHUB_RUN_ID']}-attempt-{os.environ['GITHUB_RUN_ATTEMPT']}",
+              "attempt_id": (
+                  f"run-{os.environ['GITHUB_RUN_ID']}-"
+                  f"attempt-{os.environ['GITHUB_RUN_ATTEMPT']}"
+              ),
               "d1_artifact_id": 9946174613,
               "d1_outer_sha256": "94a95e98e9faf2e8619ea521ac0b606d7303fc36840676cdbe489b0732f08440",
               "candidate_blob_sha": os.environ["CANDIDATE_BLOB_SHA"],
               "d2a_sealer_blob_sha": os.environ["SEALER_BLOB_SHA"],
+              "d2b_scoring_preregistration_blob_sha": d2b_blob,
           }
-          raw = json.dumps(lock, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n"
+          raw = (
+              json.dumps(
+                  lock,
+                  sort_keys=True,
+                  separators=(",", ":"),
+                  ensure_ascii=True,
+              )
+              + "\n"
+          )
           Path(os.environ["LOCK_PATH"]).write_text(raw, encoding="ascii")
-          PY
+          PYLOCK
           git add -- "$LOCK_PATH"
           test "$(git diff --cached --name-only)" = "$LOCK_PATH"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "phase8b: persist D2a observation lock before candidate invocation"
           git push "https://x-access-token:${GH_TOKEN}@github.com/TensorScholar/proofdiff.git" HEAD:main
+      - name: Prepare durable invocation-start marker command
+        run: |
+          cat > "$RUNNER_TEMP/persist-d2a-start-marker.sh" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          attempt_id="$1"
+          sequence="$2"
+          payload_relpath="$3"
+          input_sha256="$4"
+
+          test -n "${GH_TOKEN:-}"
+          test -f benchmarks/phase8b/d2a_observation_lock.json
+
+          lock_commit_sha="$(git rev-parse HEAD)"
+          printf -v sequence_padded '%03d' "$sequence"
+
+          tag="phase8b-d2a-start-v1/${attempt_id}/${sequence_padded}"
+          ref="refs/tags/${tag}"
+          git check-ref-format "$ref"
+
+          marker_file="$(mktemp)"
+          trap 'rm -f "$marker_file"' EXIT
+
+          python - \
+            "$attempt_id" \
+            "$sequence" \
+            "$payload_relpath" \
+            "$input_sha256" \
+            "$GITHUB_SHA" \
+            "$lock_commit_sha" > "$marker_file" <<'PYMARKER'
+          import json
+          import sys
+
+          marker = {
+              "schema_version": "phase8b_d2a_invocation_start_v1",
+              "attempt_id": sys.argv[1],
+              "sequence": int(sys.argv[2]),
+              "payload_relpath": sys.argv[3],
+              "input_sha256": sys.argv[4],
+              "frozen_execution_head_sha": sys.argv[5],
+              "lock_commit_sha": sys.argv[6],
+              "boundary": "durable_marker_persisted_immediately_before_candidate_subprocess",
+          }
+          print(
+              json.dumps(
+                  marker,
+                  sort_keys=True,
+                  separators=(",", ":"),
+                  ensure_ascii=True,
+              )
+          )
+          PYMARKER
+
+          git \
+            -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            tag -a "$tag" "$lock_commit_sha" -F "$marker_file"
+
+          git push \
+            "https://x-access-token:${GH_TOKEN}@github.com/TensorScholar/proofdiff.git" \
+            "$ref:$ref"
+
+          printf '%s\n' "$ref"
+          SH
+          chmod 700 "$RUNNER_TEMP/persist-d2a-start-marker.sh"
       - name: Blindly execute and seal candidate outputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          D2A_START_MARKER_COMMAND: ${{ runner.temp }}/persist-d2a-start-marker.sh
         run: |
           python -m benchmarks.phase8b.d2a_seal_outputs \
             --artifact-zip "$RUNNER_TEMP/d1.zip" \
@@ -98,7 +186,11 @@ jobs:
           import os
           from pathlib import Path
 
-          path = Path(os.environ["RUNNER_TEMP"]) / "d2a-attempt" / "output_commitment.json"
+          path = (
+              Path(os.environ["RUNNER_TEMP"])
+              / "d2a-attempt"
+              / "output_commitment.json"
+          )
           value = json.loads(path.read_text())
           print(f"output_count={value['output_count']}")
           print(f"output_bundle_digest={value['output_bundle_digest']}")

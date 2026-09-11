@@ -224,3 +224,30 @@ def test_synthetic_nondiscriminating_case_cannot_be_reported_as_phase8b_win() ->
     assert result["attempt_history"] == history
     assert result["aggregate_scores"]["headline_excess_reduction_vs_strongest_safe_static"] == 0.0
     assert result["final_phase8b_decision"] == "NO_DIFFERENTIATION_CLAIM"
+
+
+def test_sealed_artifact_requires_exact_durable_start_marker_refs() -> None:
+    attempt = {
+        "attempt_id": "run-123-attempt-1",
+        "invocations": [
+            {
+                "sequence": 1,
+                "payload_relpath": "payloads/a.forward.json",
+                "input_sha256": "a" * 64,
+                "start_marker_ref": ("refs/tags/phase8b-d2a-start-v1/run-123-attempt-1/001"),
+                "status": "completed",
+            }
+        ],
+    }
+    assert score._artifact_start_markers(attempt) == [
+        {
+            "ref": ("refs/tags/phase8b-d2a-start-v1/run-123-attempt-1/001"),
+            "sequence": 1,
+            "payload_relpath": "payloads/a.forward.json",
+            "input_sha256": "a" * 64,
+        }
+    ]
+
+    attempt["invocations"][0]["start_marker_ref"] = "refs/tags/wrong"
+    with pytest.raises(ValueError, match="start-marker ref drifted"):
+        score._artifact_start_markers(attempt)

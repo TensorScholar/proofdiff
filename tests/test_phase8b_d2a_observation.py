@@ -13,16 +13,28 @@ def _record() -> dict[str, object]:
 
 def _attempt(*, state: str, started: int, completed: int) -> dict[str, object]:
     sealed = state == "sealed"
+    attempt_id = "run-123456-attempt-1"
+    markers = [
+        {
+            "ref": (f"refs/tags/phase8b-d2a-start-v1/{attempt_id}/{sequence:03d}"),
+            "sequence": sequence,
+            "payload_relpath": f"payloads/{sequence:03d}.forward.json",
+            "input_sha256": f"{sequence % 16:x}" * 64,
+        }
+        for sequence in range(1, started + 1)
+    ]
     return {
-        "attempt_id": "run-123456-attempt-1",
+        "attempt_id": attempt_id,
         "d2a_workflow_run_id": 123456,
         "run_attempt": 1,
         "execution_head_sha": "a" * 40,
+        "lock_commit_sha": "e" * 40,
         "state": state,
         "candidate_invocation_count_started": started,
         "completed_output_count": completed,
+        "start_markers": markers,
         "artifact_id": 654321 if sealed else None,
-        "artifact_name": "phase8b-d2a-blind-attempt-123456-1" if sealed else None,
+        "artifact_name": ("phase8b-d2a-blind-attempt-123456-1" if sealed else None),
         "artifact_outer_sha256": "b" * 64 if sealed else None,
         "output_bundle_digest": "c" * 64 if sealed else None,
         "commitment_digest": "d" * 64 if sealed else None,
@@ -58,6 +70,7 @@ def _write_lock(path: Path, record: dict[str, object]) -> None:
         "d1_outer_sha256": expected["d1_outer_sha256"],
         "candidate_blob_sha": expected["candidate_blob_sha"],
         "d2a_sealer_blob_sha": expected["d2a_sealer_blob_sha"],
+        "d2b_scoring_preregistration_blob_sha": (observation._git_blob_sha(observation.D2B_SCORING_PATH)),
     }
     path.write_text(json.dumps(lock), encoding="utf-8")
 
@@ -109,6 +122,48 @@ def test_unobserved_reservation_lock_still_validates_frozen_identity(tmp_path: P
 
     findings = observation.validate_observation(record)
     assert any("observation lock candidate blob drifted" in finding for finding in findings)
+
+
+def test_observation_rejects_missing_or_malformed_durable_start_markers(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    record = copy.deepcopy(_record())
+    record["observation_status"] = "partial_observed"
+    attempt = _attempt(state="partial", started=2, completed=0)
+    attempt["start_markers"] = attempt["start_markers"][:1]
+    _set_terminal(record, attempt)
+
+    lock_path = tmp_path / "d2a_observation_lock.json"
+    _write_lock(lock_path, record)
+    monkeypatch.setattr(observation, "OBSERVATION_LOCK_PATH", lock_path)
+
+    findings = observation.validate_observation(record)
+    assert any("durable start-marker count" in finding for finding in findings)
+
+    attempt = _attempt(state="partial", started=1, completed=0)
+    attempt["start_markers"][0]["ref"] = "refs/tags/wrong"
+    _set_terminal(record, attempt)
+    _write_lock(lock_path, record)
+
+    findings = observation.validate_observation(record)
+    assert any("ref does not match frozen namespace" in finding for finding in findings)
+
+
+def test_observation_lock_must_anchor_exact_d2b_preregistration(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    record = copy.deepcopy(_record())
+    lock_path = tmp_path / "d2a_observation_lock.json"
+    _write_lock(lock_path, record)
+    lock = json.loads(lock_path.read_text())
+    lock["d2b_scoring_preregistration_blob_sha"] = "0" * 40
+    lock_path.write_text(json.dumps(lock), encoding="utf-8")
+    monkeypatch.setattr(observation, "OBSERVATION_LOCK_PATH", lock_path)
+
+    findings = observation.validate_observation(record)
+    assert any("D2b preregistration blob drifted" in finding for finding in findings)
 
 
 def test_unobserved_registry_rejects_any_observed_result_metadata() -> None:

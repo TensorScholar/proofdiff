@@ -17,8 +17,10 @@ from benchmarks.phase8b.validate_gate_d_inputs import validate_manifest
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNNER_MODULE = "benchmarks.phase8b.d2_blind_runner"
-ATTEMPT_SCHEMA = "phase8b_d2a_attempt_v2"
+ATTEMPT_SCHEMA = "phase8b_d2a_attempt_v3"
 COMMITMENT_SCHEMA = "phase8b_d2a_output_commitment_v1"
+START_MARKER_COMMAND_ENV = "D2A_START_MARKER_COMMAND"
+START_MARKER_REF_PREFIX = "refs/tags/phase8b-d2a-start-v1/"
 
 
 def _canonical_bytes(value: Any) -> bytes:
@@ -113,6 +115,41 @@ def _persist_attempt(path: Path, attempt: dict[str, Any]) -> None:
     path.write_bytes(_canonical_bytes(attempt))
 
 
+def _persist_start_marker(
+    *,
+    attempt_id: str,
+    sequence: int,
+    payload_relpath: str,
+    input_sha256: str,
+) -> str:
+    command = os.environ.get(START_MARKER_COMMAND_ENV)
+    if not command:
+        raise RuntimeError("durable invocation-start marker command is not configured")
+
+    expected_ref = f"{START_MARKER_REF_PREFIX}{attempt_id}/{sequence:03d}"
+    completed = subprocess.run(
+        [
+            command,
+            attempt_id,
+            str(sequence),
+            payload_relpath,
+            input_sha256,
+        ],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+        env=os.environ.copy(),
+        check=False,
+    )
+    if completed.returncode != 0:
+        raise RuntimeError("durable invocation-start marker persistence failed")
+
+    marker_ref = completed.stdout.strip()
+    if marker_ref != expected_ref:
+        raise RuntimeError("durable invocation-start marker returned unexpected ref")
+    return marker_ref
+
+
 def seal_bundle_once(*, bundle_dir: Path, output_dir: Path, attempt_id: str) -> dict[str, Any]:
     manifest = _load_manifest(bundle_dir)
     output_dir.mkdir(parents=True, exist_ok=False)
@@ -146,10 +183,17 @@ def seal_bundle_once(*, bundle_dir: Path, output_dir: Path, attempt_id: str) -> 
             if _sha256(raw) != expected_input:
                 raise ValueError(f"payload digest drift before invocation: {payload_relpath}")
 
+            start_marker_ref = _persist_start_marker(
+                attempt_id=attempt_id,
+                sequence=sequence,
+                payload_relpath=payload_relpath,
+                input_sha256=expected_input,
+            )
             active_invocation = {
                 "sequence": sequence,
                 "payload_relpath": payload_relpath,
                 "input_sha256": expected_input,
+                "start_marker_ref": start_marker_ref,
                 "status": "started",
             }
             attempt["invocations"].append(active_invocation)

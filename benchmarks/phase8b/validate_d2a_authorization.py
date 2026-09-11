@@ -188,6 +188,9 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
             "safe_extraction_required",
             "closed_set_D1_validation_required_before_invocation",
             "durable_observation_lock_required_before_invocation",
+            "durable_invocation_start_marker_required_before_candidate_subprocess",
+            "d2b_scoring_preregistration_anchor_required_in_observation_lock",
+            "d2b_scoring_ready_required_before_observation_lock",
             "per_output_hash_required",
             "closed_set_output_commitment_required",
             "invocation_start_ledger_required",
@@ -211,6 +214,17 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
             contract.get("main_movement_between_validation_and_lock") == "fail_closed_non_fast_forward_push",
             "D2a main-movement race policy drifted",
         )
+        _expect(
+            findings,
+            contract.get("durable_invocation_start_marker_transport") == "unique_annotated_git_tag",
+            "D2a durable invocation-start marker transport drifted",
+        )
+        _expect(
+            findings,
+            contract.get("durable_invocation_start_marker_ref_prefix") == "refs/tags/phase8b-d2a-start-v1/",
+            "D2a invocation-start marker ref prefix drifted",
+        )
+
         for field in (
             "candidate_network_access",
             "candidate_repository_write_token_access",
@@ -236,6 +250,17 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
             findings,
             semantics.get("observation_lock_starts_at") == boundary,
             "observation-lock boundary drifted",
+        )
+        _expect(
+            findings,
+            semantics.get("candidate_observation_boundary")
+            == ("durable_invocation_start_marker_persisted_immediately_before_candidate_subprocess"),
+            "candidate observation boundary drifted",
+        )
+        _expect(
+            findings,
+            semantics.get("marker_persisted_but_subprocess_not_confirmed_counts_as_observation") is True,
+            "durable start marker must conservatively count as observation",
         )
         _expect(
             findings,
@@ -320,6 +345,31 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
         "D2a workflow must not use latest-main Contents API lock semantics",
     )
     _expect(findings, 'test "$GITHUB_REF_NAME" = "main"' in workflow, "D2a workflow must run only on main")
+    _expect(
+        findings,
+        "D2A_START_MARKER_COMMAND" in workflow,
+        "D2a workflow must configure durable invocation-start marker command",
+    )
+    _expect(
+        findings,
+        "phase8b-d2a-start-v1/" in workflow,
+        "D2a workflow must use frozen durable start-marker ref namespace",
+    )
+    _expect(
+        findings,
+        "d2b_scoring_preregistration_blob_sha" in workflow,
+        "D2a lock must anchor exact D2b preregistration blob",
+    )
+    _expect(
+        findings,
+        "python -m benchmarks.phase8b.validate_d2b_scoring --require-ready" in workflow,
+        "D2a workflow must require ready frozen D2b scoring before observation lock",
+    )
+    _expect(
+        findings,
+        "persist-d2a-start-marker.sh" in workflow,
+        "D2a workflow must persist a durable marker before candidate execution",
+    )
     _expect(findings, "if: always()" in workflow, "D2a workflow must preserve partial attempts on failure")
 
     sealer_path = ROOT / expected_paths["d2a_sealer"]
@@ -342,6 +392,13 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
         findings,
         "GH_TOKEN" not in sealer_text,
         "D2a sealer must not expose repository write token to candidate execution",
+    )
+    _expect(
+        findings,
+        "START_MARKER_COMMAND_ENV" in sealer_text
+        and "_persist_start_marker" in sealer_text
+        and '"start_marker_ref"' in sealer_text,
+        "D2a sealer must bind every candidate invocation to a durable start marker",
     )
 
     novelty = record.get("novelty_boundary")

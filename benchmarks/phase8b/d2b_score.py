@@ -25,6 +25,7 @@ STATIC_METHODS = ("static_component_v1", "path_rules_v1", "lexical_surface_v1")
 ALL_BASELINES = ("full_suite", *STATIC_METHODS, "proofdiff_v0_1_0")
 CANDIDATE_ID = "minimal_big_v1"
 RUNNER_ID = "phase8b_d2_blind_runner_v1"
+START_MARKER_REF_PREFIX = "refs/tags/phase8b-d2a-start-v1/"
 EXPECTED_CANDIDATE_RESULT_KEYS = {
     "graph_digest",
     "reasons",
@@ -66,6 +67,47 @@ def _sha256(data: bytes) -> str:
 def _git_blob_sha(path: Path) -> str:
     raw = path.read_bytes()
     return hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
+
+
+def _artifact_start_markers(attempt: dict[str, Any]) -> list[dict[str, Any]]:
+    attempt_id = attempt.get("attempt_id")
+    if not isinstance(attempt_id, str) or not attempt_id:
+        raise ValueError("D2a attempt ID missing")
+
+    invocations = attempt.get("invocations")
+    if not isinstance(invocations, list) or not invocations:
+        raise ValueError("D2a sealed artifact invocation ledger missing")
+
+    result: list[dict[str, Any]] = []
+    for expected_sequence, invocation in enumerate(invocations, start=1):
+        if not isinstance(invocation, dict):
+            raise ValueError("D2a invocation ledger entry must be object")
+        if invocation.get("sequence") != expected_sequence:
+            raise ValueError("D2a invocation sequence drifted")
+        if invocation.get("status") != "completed":
+            raise ValueError("sealed D2a invocation must be completed")
+
+        expected_ref = f"{START_MARKER_REF_PREFIX}{attempt_id}/{expected_sequence:03d}"
+        marker_ref = invocation.get("start_marker_ref")
+        if marker_ref != expected_ref:
+            raise ValueError("D2a invocation start-marker ref drifted")
+
+        payload_relpath = invocation.get("payload_relpath")
+        input_sha256 = invocation.get("input_sha256")
+        if not isinstance(payload_relpath, str) or not payload_relpath:
+            raise ValueError("D2a invocation payload path missing")
+        if not isinstance(input_sha256, str) or len(input_sha256) != 64:
+            raise ValueError("D2a invocation input digest invalid")
+
+        result.append(
+            {
+                "ref": marker_ref,
+                "sequence": expected_sequence,
+                "payload_relpath": payload_relpath,
+                "input_sha256": input_sha256,
+            }
+        )
+    return result
 
 
 def _safe_ratio_reduction(candidate: float, baseline: float) -> float:
@@ -199,6 +241,7 @@ def load_and_validate_sealed_outputs(
     commitment = _load_json(d2a_bundle / "output_commitment.json")
     if attempt.get("status") != "sealed":
         raise ValueError("D2a attempt is not sealed")
+    artifact_start_markers = _artifact_start_markers(attempt)
     if attempt.get("output_commitment_digest") != commitment.get("commitment_digest"):
         raise ValueError("D2a attempt/commitment digest mismatch")
     if commitment.get("input_manifest_digest") != manifest.get("input_manifest_digest"):
@@ -271,7 +314,16 @@ def load_and_validate_sealed_outputs(
             expected_candidate_blob=expected_candidate_blob,
             required_skip_fields=required_skip_fields,
         )
-    return manifest, payloads, candidate, {"attempt": attempt, "commitment": commitment}
+    return (
+        manifest,
+        payloads,
+        candidate,
+        {
+            "attempt": attempt,
+            "commitment": commitment,
+            "start_markers": artifact_start_markers,
+        },
+    )
 
 
 def _ground_truth_by_case(corpus: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -624,6 +676,9 @@ def score_archives(
             raise ValueError("D2a sealed artifact attempt ledger missing")
         if terminal.get("candidate_invocation_count_started") != len(invocations):
             raise ValueError("D2a terminal started-invocation count does not match sealed artifact")
+        registry_start_markers = terminal.get("start_markers")
+        if registry_start_markers != d2a_meta["start_markers"]:
+            raise ValueError("D2a terminal durable start-marker evidence does not match sealed artifact")
         if terminal.get("completed_output_count") != len(completed_outputs):
             raise ValueError("D2a terminal completed-output count does not match sealed artifact")
 

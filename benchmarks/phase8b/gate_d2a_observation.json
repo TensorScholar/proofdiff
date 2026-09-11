@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "phase": "8B",
   "gate": "D",
   "subgate": "D2a-observation",
@@ -15,8 +15,8 @@
     "expected_output_count": 46,
     "candidate_blob_sha": "c4668c5fb3e2e4f299d5d6a3b3adb0accbe68817",
     "blind_runner_blob_sha": "6ca737c4fcd7a755e6e1d67b8b483e4e65f50a2b",
-    "d2a_sealer_blob_sha": "22ac24a486602dfb9ec65f0ee25990938057c69b",
-    "d2a_workflow_blob_sha": "dfe352569a20d075a5440a4a36907cd68201d2ad",
+    "d2a_sealer_blob_sha": "fb487c42f28877382d05ea8e1e693304250172c7",
+    "d2a_workflow_blob_sha": "998393b0ffcac547581f969fc7ac393db993ed30",
     "observation_lock_path": "benchmarks/phase8b/d2a_observation_lock.json"
   },
   "attempt_history": [],
@@ -35,13 +35,13 @@
   },
   "post_observation_mutation_contract": {
     "state_transition": "unobserved_to_partial_observed_or_sealed_once",
-    "partial_observed_meaning": "at_least_one_historical_or_control_candidate_invocation_started_but_no_complete_output_commitment_exists",
+    "partial_observed_meaning": "at_least_one_durable_candidate_invocation_start_marker_persisted_but_no_complete_output_commitment_exists",
     "durable_observation_lock_created_before_candidate_invocation": true,
     "durable_observation_lock_path": "benchmarks/phase8b/d2a_observation_lock.json",
     "durable_observation_lock_semantics": "pre_invocation_reservation_blocks_new_first_observation_but_does_not_by_itself_increment_candidate_invocation_count",
     "durable_observation_lock_overwrite_or_deletion": "invalid_experiment",
     "attempt_history_semantics": "append_only_in_invocation_order",
-    "historical_candidate_invocation_count_semantics": "sum_candidate_invocations_started_across_all_attempts",
+    "historical_candidate_invocation_count_semantics": "sum_durable_candidate_invocation_start_markers_across_all_attempts",
     "mutable_paths": [
       "$.observation_status",
       "$.historical_candidate_invocation_count",
@@ -63,7 +63,10 @@
     "outer_archive_hashing_before_D2b": true,
     "workflow_log_commitment_or_attempt_metadata_read_before_D2b": true,
     "candidate_or_protocol_tuning_after_invocation": "invalid_experiment",
-    "partial_observed_recovery": "only_identical_frozen_replay_may_be_considered_and_every_attempt_remains_append_only"
+    "partial_observed_recovery": "only_identical_frozen_replay_may_be_considered_and_every_attempt_remains_append_only",
+    "durable_invocation_start_markers_required": true,
+    "durable_invocation_start_marker_ref_prefix": "refs/tags/phase8b-d2a-start-v1/",
+    "marker_persisted_but_subprocess_not_confirmed_counts_as_observation": true
   },
   "next_gate": {
     "id": "D2b-unblind-scoring",

@@ -17,6 +17,8 @@ CANDIDATE_PATH = PHASE / "big_candidate.py"
 RUNNER_PATH = PHASE / "d2_blind_runner.py"
 SEALER_PATH = PHASE / "d2a_seal_outputs.py"
 D2A_WORKFLOW_PATH = ROOT / ".github" / "workflows" / "phase8b-gate-d2a.yml"
+D2B_SCORING_PATH = PHASE / "gate_d2b_scoring.json"
+START_MARKER_REF_PREFIX = "refs/tags/phase8b-d2a-start-v1/"
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 MUTABLE_PATHS = [
@@ -53,9 +55,11 @@ ATTEMPT_FIELDS = {
     "d2a_workflow_run_id",
     "run_attempt",
     "execution_head_sha",
+    "lock_commit_sha",
     "state",
     "candidate_invocation_count_started",
     "completed_output_count",
+    "start_markers",
     "artifact_id",
     "artifact_name",
     "artifact_outer_sha256",
@@ -63,6 +67,13 @@ ATTEMPT_FIELDS = {
     "commitment_digest",
     "started_at",
     "completed_at",
+}
+
+START_MARKER_FIELDS = {
+    "ref",
+    "sequence",
+    "payload_relpath",
+    "input_sha256",
 }
 
 
@@ -153,7 +164,9 @@ def _validate_mutation_contract(findings: list[str], record: dict[str, Any], exp
     _expect(
         findings,
         mutation.get("partial_observed_meaning")
-        == "at_least_one_historical_or_control_candidate_invocation_started_but_no_complete_output_commitment_exists",
+        == (
+            "at_least_one_durable_candidate_invocation_start_marker_persisted_but_no_complete_output_commitment_exists"
+        ),
         "partial_observed meaning drifted",
     )
     _expect(
@@ -188,8 +201,23 @@ def _validate_mutation_contract(findings: list[str], record: dict[str, Any], exp
     _expect(
         findings,
         mutation.get("historical_candidate_invocation_count_semantics")
-        == "sum_candidate_invocations_started_across_all_attempts",
+        == "sum_durable_candidate_invocation_start_markers_across_all_attempts",
         "candidate invocation count semantics drifted",
+    )
+    _expect(
+        findings,
+        mutation.get("durable_invocation_start_markers_required") is True,
+        "durable invocation-start markers must remain required",
+    )
+    _expect(
+        findings,
+        mutation.get("durable_invocation_start_marker_ref_prefix") == START_MARKER_REF_PREFIX,
+        "durable invocation-start marker prefix drifted",
+    )
+    _expect(
+        findings,
+        mutation.get("marker_persisted_but_subprocess_not_confirmed_counts_as_observation") is True,
+        "durable marker persistence must conservatively count as observation",
     )
     _expect(findings, mutation.get("mutable_paths") == MUTABLE_PATHS, "post-observation mutable path allowlist drifted")
     _expect(
@@ -225,6 +253,62 @@ def _validate_mutation_contract(findings: list[str], record: dict[str, Any], exp
     )
 
 
+def _validate_start_markers(
+    findings: list[str],
+    *,
+    attempt: dict[str, Any],
+    prefix: str,
+) -> int:
+    value = attempt.get("start_markers")
+    if not isinstance(value, list):
+        findings.append(f"{prefix} start_markers must be a list")
+        return 0
+
+    attempt_id = attempt.get("attempt_id")
+    refs: set[str] = set()
+    for expected_sequence, marker in enumerate(value, start=1):
+        marker_prefix = f"{prefix}.start_markers[{expected_sequence - 1}]"
+        if not isinstance(marker, dict):
+            findings.append(f"{marker_prefix} must be object")
+            continue
+        _expect(
+            findings,
+            set(marker) == START_MARKER_FIELDS,
+            f"{marker_prefix} field set drifted",
+        )
+        sequence = marker.get("sequence")
+        _expect(
+            findings,
+            sequence == expected_sequence,
+            f"{marker_prefix} sequence must be contiguous and ordered",
+        )
+        expected_ref = f"{START_MARKER_REF_PREFIX}{attempt_id}/{expected_sequence:03d}"
+        ref = marker.get("ref")
+        _expect(
+            findings,
+            ref == expected_ref,
+            f"{marker_prefix} ref does not match frozen namespace",
+        )
+        if isinstance(ref, str):
+            _expect(
+                findings,
+                ref not in refs,
+                f"{prefix} start marker refs must be unique",
+            )
+            refs.add(ref)
+        _expect(
+            findings,
+            isinstance(marker.get("payload_relpath"), str) and bool(marker.get("payload_relpath")),
+            f"{marker_prefix} payload_relpath missing",
+        )
+        _expect(
+            findings,
+            _valid_hex(marker.get("input_sha256"), HEX64),
+            f"{marker_prefix} input_sha256 invalid",
+        )
+    return len(value)
+
+
 def _validate_attempt(findings: list[str], attempt: dict[str, Any], index: int, expected_count: int) -> None:
     prefix = f"attempt_history[{index}]"
     _expect(findings, set(attempt) == ATTEMPT_FIELDS, f"{prefix} field set drifted")
@@ -236,6 +320,7 @@ def _validate_attempt(findings: list[str], attempt: dict[str, Any], index: int, 
         f"{prefix} run_attempt invalid",
     )
     _expect(findings, _valid_hex(attempt.get("execution_head_sha"), HEX40), f"{prefix} execution head SHA invalid")
+    _expect(findings, _valid_hex(attempt.get("lock_commit_sha"), HEX40), f"{prefix} lock commit SHA invalid")
     state = attempt.get("state")
     _expect(findings, state in {"partial", "sealed"}, f"{prefix} state invalid")
 
@@ -253,6 +338,17 @@ def _validate_attempt(findings: list[str], attempt: dict[str, Any], index: int, 
     )
     if isinstance(started, int) and isinstance(completed, int):
         _expect(findings, completed <= started, f"{prefix} completed outputs exceed started invocations")
+    marker_count = _validate_start_markers(
+        findings,
+        attempt=attempt,
+        prefix=prefix,
+    )
+    if isinstance(started, int):
+        _expect(
+            findings,
+            marker_count == started,
+            f"{prefix} durable start-marker count must equal started invocation count",
+        )
     _expect(findings, bool(attempt.get("started_at")), f"{prefix} started_at missing")
 
     if state == "partial":
@@ -439,6 +535,16 @@ def _validate_lock(
         lock.get("d2a_sealer_blob_sha") == expected.get("d2a_sealer_blob_sha"),
         "observation lock sealer blob drifted",
     )
+    _expect(
+        findings,
+        _valid_hex(lock.get("d2b_scoring_preregistration_blob_sha"), HEX40),
+        "observation lock D2b preregistration blob invalid",
+    )
+    _expect(
+        findings,
+        lock.get("d2b_scoring_preregistration_blob_sha") == _git_blob_sha(D2B_SCORING_PATH),
+        "observation lock D2b preregistration blob drifted",
+    )
     if history:
         first = history[0]
         for lock_field, attempt_field in (
@@ -456,7 +562,7 @@ def _validate_lock(
 
 def validate_observation(record: dict[str, Any]) -> list[str]:
     findings: list[str] = []
-    _expect(findings, record.get("schema_version") == "1.1", "schema_version must remain 1.1")
+    _expect(findings, record.get("schema_version") == "1.2", "schema_version must remain 1.2")
     _expect(findings, record.get("phase") == "8B", "phase must remain 8B")
     _expect(findings, record.get("gate") == "D", "gate must remain D")
     _expect(findings, record.get("subgate") == "D2a-observation", "subgate must remain D2a-observation")

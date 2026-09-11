@@ -157,6 +157,8 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
             "D2a_output_commitment_required_before_ground_truth_join",
             "D2a_outer_archive_sha_required_before_extraction",
             "full_attempt_history_required_in_result",
+            "durable_invocation_start_markers_required_before_unblind",
+            "d2b_preregistration_anchor_required_in_d2a_lock",
         ):
             _expect(findings, boundary.get(field) is True, f"unblind boundary must require {field}")
         for field in (
@@ -176,6 +178,19 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
         _expect(findings, units.get("control_units") == 6, "D2b must report six control units")
         _expect(findings, units.get("controls_in_headline") is False, "controls must remain outside headline")
         _expect(findings, units.get("unit") == "case_direction", "experimental unit must remain case_direction")
+
+    environment = record.get("execution_environment")
+    _expect(
+        findings,
+        environment
+        == {
+            "python_version": "3.13",
+            "runtime_dependency_install": "none",
+            "package_import_mode": "PYTHONPATH_src",
+            "third_party_runtime_dependencies": [],
+        },
+        "D2b execution environment drifted",
+    )
 
     strongest = record.get("strongest_safe_static")
     frozen_strongest = gate_d.get("scoring_policy", {}).get("strongest_safe_static_selection", {})
@@ -302,6 +317,26 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
         findings,
         "validate_d2a_authorization.py --require-ready" in workflow,
         "D2b must require ready D2a authorization",
+    )
+    _expect(
+        findings,
+        "github.ref == 'refs/heads/main'" in workflow and 'test "$GITHUB_REF_NAME" = "main"' in workflow,
+        "D2b workflow must be restricted to main",
+    )
+    _expect(
+        findings,
+        "python -m benchmarks.phase8b.validate_d2b_scoring --require-ready" in workflow,
+        "D2b workflow must invoke scoring validator as a package module",
+    )
+    _expect(
+        findings,
+        "pip install" not in workflow,
+        "D2b workflow must not install an unfrozen evaluator dependency environment",
+    )
+    _expect(
+        findings,
+        "Verify durable invocation-start markers" in workflow and "start_marker" in workflow,
+        "D2b workflow must verify durable invocation-start evidence before unblind",
     )
     _expect(findings, "benchmarks.phase8b.d2b_score" in workflow, "D2b workflow must invoke frozen scorer module")
 
