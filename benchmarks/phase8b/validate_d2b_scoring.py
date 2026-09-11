@@ -46,6 +46,9 @@ EXPECTED_DEPENDENCIES = {
     "d2b_scorer": "benchmarks/phase8b/d2b_score.py",
     "validate_d2b_scoring": "benchmarks/phase8b/validate_d2b_scoring.py",
     "d2b_workflow": ".github/workflows/phase8b-gate-d2b.yml",
+    "security_acceptance": "benchmarks/phase8b/security_acceptance.json",
+    "validate_security_acceptance": "benchmarks/phase8b/validate_security_acceptance.py",
+    "sast_gate": "scripts/check_sast.py",
 }
 
 
@@ -159,6 +162,7 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
             "full_attempt_history_required_in_result",
             "durable_invocation_start_markers_required_before_unblind",
             "d2b_preregistration_anchor_required_in_d2a_lock",
+            "replacement_security_gate_ready_required_before_unblind",
         ):
             _expect(findings, boundary.get(field) is True, f"unblind boundary must require {field}")
         for field in (

@@ -87,6 +87,9 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
         "blind_runner": "benchmarks/phase8b/d2_blind_runner.py",
         "d2a_sealer": "benchmarks/phase8b/d2a_seal_outputs.py",
         "d2a_workflow": ".github/workflows/phase8b-gate-d2a.yml",
+        "security_acceptance": "benchmarks/phase8b/security_acceptance.json",
+        "validate_security_acceptance": "benchmarks/phase8b/validate_security_acceptance.py",
+        "sast_gate": "scripts/check_sast.py",
     }
     if not isinstance(dependencies, dict):
         return [*findings, "frozen_dependencies must be an object"]
@@ -191,6 +194,7 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
             "durable_invocation_start_marker_required_before_candidate_subprocess",
             "d2b_scoring_preregistration_anchor_required_in_observation_lock",
             "d2b_scoring_ready_required_before_observation_lock",
+            "replacement_security_gate_ready_required_before_observation_lock",
             "per_output_hash_required",
             "closed_set_output_commitment_required",
             "invocation_start_ledger_required",
@@ -364,6 +368,11 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
         findings,
         "python -m benchmarks.phase8b.validate_d2b_scoring --require-ready" in workflow,
         "D2a workflow must require ready frozen D2b scoring before observation lock",
+    )
+    _expect(
+        findings,
+        "python benchmarks/phase8b/validate_security_acceptance.py --require-ready" in workflow,
+        "D2a workflow must require frozen replacement security gate before observation lock",
     )
     _expect(
         findings,

@@ -34,7 +34,19 @@
     },
     "d2a_workflow": {
       "path": ".github/workflows/phase8b-gate-d2a.yml",
-      "git_blob_sha": "998393b0ffcac547581f969fc7ac393db993ed30"
+      "git_blob_sha": "9c6c6ddf4b28a593840de225a514685b48960604"
+    },
+    "security_acceptance": {
+      "path": "benchmarks/phase8b/security_acceptance.json",
+      "git_blob_sha": "8cbe6c0e94f13a270ee3fcb8b28fd93e1c343440"
+    },
+    "validate_security_acceptance": {
+      "path": "benchmarks/phase8b/validate_security_acceptance.py",
+      "git_blob_sha": "6cb8b8cf16e718f31b25828ff43695e25694fcdf"
+    },
+    "sast_gate": {
+      "path": "scripts/check_sast.py",
+      "git_blob_sha": "f9c429617d1d9cb67bbd6a8574be1f392140e265"
     }
   },
   "frozen_input_artifact": {
@@ -74,7 +86,8 @@
     "durable_invocation_start_marker_transport": "unique_annotated_git_tag",
     "durable_invocation_start_marker_ref_prefix": "refs/tags/phase8b-d2a-start-v1/",
     "d2b_scoring_preregistration_anchor_required_in_observation_lock": true,
-    "d2b_scoring_ready_required_before_observation_lock": true
+    "d2b_scoring_ready_required_before_observation_lock": true,
+    "replacement_security_gate_ready_required_before_observation_lock": true
   },
   "first_observation_semantics": {
     "observation_lock_committed_before": "first historical/control blind runner invocation",
@@ -95,6 +108,6 @@
   "next_gate": {
     "id": "D2a-first-observation",
     "state": "blocked",
-    "authorization_condition": "Authorization must become ready via state-only transition after synthetic-only CI, CodeQL and Conformance succeed on exact frozen sealer/workflow blobs, then merge and mainline verification must succeed."
+    "authorization_condition": "Authorization must become ready via state-only transition after synthetic-only CI, the frozen self-hosted replacement security gate, and Conformance succeed on exact frozen blobs. CodeQL is explicitly unavailable because GitHub billing prevented the job from starting and is not treated as pass. Merge and mainline verification must then succeed."
   }
 }

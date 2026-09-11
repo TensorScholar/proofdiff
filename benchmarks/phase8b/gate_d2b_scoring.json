@@ -44,7 +44,7 @@
     },
     "d2a_workflow": {
       "path": ".github/workflows/phase8b-gate-d2a.yml",
-      "git_blob_sha": "998393b0ffcac547581f969fc7ac393db993ed30"
+      "git_blob_sha": "9c6c6ddf4b28a593840de225a514685b48960604"
     },
     "harness": {
       "path": "benchmarks/phase8b/harness.py",
@@ -88,7 +88,7 @@
     },
     "validate_d2a_authorization": {
       "path": "benchmarks/phase8b/validate_d2a_authorization.py",
-      "git_blob_sha": "240373aa6f2f8332747968f044bb2ac290cd9527"
+      "git_blob_sha": "d8ddecf51330ce49c1160bff39c8d0e68924399b"
     },
     "validate_d2a_observation": {
       "path": "benchmarks/phase8b/validate_d2a_observation.py",
@@ -100,16 +100,28 @@
     },
     "validate_d2b_scoring": {
       "path": "benchmarks/phase8b/validate_d2b_scoring.py",
-      "git_blob_sha": "320123abae04aa5510f55828f94f1925dcd86f13"
+      "git_blob_sha": "26267c0fb82837a47a21d506fa2c10e9903e8daa"
     },
     "d2b_workflow": {
       "path": ".github/workflows/phase8b-gate-d2b.yml",
-      "git_blob_sha": "55f1d46e4dd93d9a3218852367bde6ddfe12e618"
+      "git_blob_sha": "9c0494f2d64a0c83df07f0f433b104abd69fb15d"
+    },
+    "security_acceptance": {
+      "path": "benchmarks/phase8b/security_acceptance.json",
+      "git_blob_sha": "8cbe6c0e94f13a270ee3fcb8b28fd93e1c343440"
+    },
+    "validate_security_acceptance": {
+      "path": "benchmarks/phase8b/validate_security_acceptance.py",
+      "git_blob_sha": "6cb8b8cf16e718f31b25828ff43695e25694fcdf"
+    },
+    "sast_gate": {
+      "path": "scripts/check_sast.py",
+      "git_blob_sha": "f9c429617d1d9cb67bbd6a8574be1f392140e265"
     }
   },
   "pre_observation_registry": {
     "path": "benchmarks/phase8b/gate_d2a_observation.json",
-    "git_blob_sha_at_preregistration": "7e7640adf1f555ee113c09642c96455c2d0f2ef9",
+    "git_blob_sha_at_preregistration": "3a6513667926e259c8f7383bd86cce708b287ad0",
     "status": "unobserved",
     "future_mutation": "only_preregistered_state_and_append_only_attempt_metadata_may_change"
   },
@@ -123,7 +135,8 @@
     "threshold_override": false,
     "baseline_redesign": false,
     "durable_invocation_start_markers_required_before_unblind": true,
-    "d2b_preregistration_anchor_required_in_d2a_lock": true
+    "d2b_preregistration_anchor_required_in_d2a_lock": true,
+    "replacement_security_gate_ready_required_before_unblind": true
   },
   "experimental_units": {
     "total_case_direction_units": 46,
@@ -219,7 +232,7 @@
   "next_gate": {
     "id": "D2a-authorization-state-only",
     "state": "blocked",
-    "condition": "D2b scorer and workflow must become ready on exact blobs, pass synthetic-only CI/CodeQL/Conformance, merge to main, and pass mainline verification before D2a authorization may change."
+    "condition": "D2b scorer and workflow must become ready on exact blobs, pass synthetic-only CI, the frozen self-hosted replacement security gate, and Conformance, then merge to main and pass mainline verification. CodeQL is unavailable because GitHub billing prevented the job from starting and is not represented as pass."
   },
   "execution_environment": {
     "python_version": "3.13",

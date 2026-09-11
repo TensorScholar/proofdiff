@@ -37,6 +37,7 @@ jobs:
           python benchmarks/phase8b/validate_gate_d1.py --require-freeze-ready
           python -m benchmarks.phase8b.validate_d2_preflight --require-ready
           python benchmarks/phase8b/validate_d2a_authorization.py --require-ready
+          python benchmarks/phase8b/validate_security_acceptance.py --require-ready
           python -m benchmarks.phase8b.validate_d2b_scoring --require-ready
           python benchmarks/phase8b/validate_d2a_observation.py --require-sealed
       - name: Require explicit frozen unblind phrase
