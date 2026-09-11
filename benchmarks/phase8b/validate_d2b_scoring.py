@@ -16,6 +16,11 @@ GATE_B_PATH = PHASE / "gate_b.json"
 GATE_D_PATH = PHASE / "gate_d.json"
 OBSERVATION_PATH = PHASE / "gate_d2a_observation.json"
 STATIC_METHODS = ["static_component_v1", "path_rules_v1", "lexical_surface_v1"]
+EXPECTED_REMAINING_HYPOTHESIS = (
+    "behavioral_evidence_obligations_and_auditable_omission_proofs_"
+    "across_compound_AI_change_surfaces_can_materially_outperform_"
+    "strong_static_mapping_without_safety_regression"
+)
 EXPECTED_DEPENDENCIES = {
     "corpus": "benchmarks/phase8b/corpus.json",
     "gate_b": "benchmarks/phase8b/gate_b.json",
@@ -238,6 +243,25 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
         )
         _expect(
             findings,
+            decision.get("static_pareto_dominance_scope") == "after_candidate_safety_and_auditability_pass",
+            "static Pareto scope drifted",
+        )
+        _expect(
+            findings,
+            decision.get("static_pareto_dominance_dimensions")
+            == [
+                "family_balanced_excess_selection_non_worse",
+                "manual_interventions_non_worse",
+            ],
+            "static Pareto dimensions drifted",
+        )
+        _expect(
+            findings,
+            decision.get("equal_on_both_pareto_dimensions_counts_as_dominance") is True,
+            "static Pareto equality policy drifted",
+        )
+        _expect(
+            findings,
             decision.get("all_frozen_gates_pass") == "THESIS_SURVIVES_PHASE_8B_ONLY",
             "positive decision scope drifted",
         )
@@ -250,6 +274,11 @@ def validate_scoring(record: dict[str, Any]) -> list[str]:
             findings,
             novelty.get("status") == "hypothesis_not_product_claim",
             "novelty must remain a hypothesis before D2 evidence",
+        )
+        _expect(
+            findings,
+            novelty.get("remaining_hypothesis") == EXPECTED_REMAINING_HYPOTHESIS,
+            "remaining hypothesis drifted",
         )
         _expect(
             findings,

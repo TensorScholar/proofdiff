@@ -54,3 +54,48 @@ def test_scoring_rejects_novelty_overclaim_and_premature_next_gate() -> None:
     record = copy.deepcopy(_record())
     record["next_gate"]["state"] = "authorized"
     assert any("authorization must remain blocked" in finding for finding in scoring.validate_scoring(record))
+
+
+def test_scoring_rejects_validation_dependency_and_self_blob_drift() -> None:
+    record = copy.deepcopy(_record())
+    record["frozen_dependencies"]["validate_d2a_authorization"]["git_blob_sha"] = "0" * 40
+    assert any(
+        "validate_d2a_authorization: Git blob identity drifted" in finding
+        for finding in scoring.validate_scoring(record)
+    )
+
+    record = copy.deepcopy(_record())
+    record["frozen_dependencies"]["validate_d2b_scoring"]["git_blob_sha"] = "0" * 40
+    assert any(
+        "validate_d2b_scoring: Git blob identity drifted" in finding for finding in scoring.validate_scoring(record)
+    )
+
+
+def test_scoring_rejects_registry_mutation_and_history_contract_weakening() -> None:
+    record = copy.deepcopy(_record())
+    record["pre_observation_registry"]["future_mutation"] = "arbitrary_after_observation"
+    assert any("future mutation contract drifted" in finding for finding in scoring.validate_scoring(record))
+
+    record = copy.deepcopy(_record())
+    record["unblind_boundary"]["full_attempt_history_required_in_result"] = False
+    assert any("full_attempt_history_required_in_result" in finding for finding in scoring.validate_scoring(record))
+
+
+def test_scoring_rejects_static_pareto_semantic_drift() -> None:
+    record = copy.deepcopy(_record())
+    record["decision_semantics"]["static_pareto_dominance_scope"] = "before_candidate_safety_gate"
+    assert any("static Pareto scope drifted" in finding for finding in scoring.validate_scoring(record))
+
+    record = copy.deepcopy(_record())
+    record["decision_semantics"]["static_pareto_dominance_dimensions"] = ["family_balanced_excess_selection_non_worse"]
+    assert any("static Pareto dimensions drifted" in finding for finding in scoring.validate_scoring(record))
+
+    record = copy.deepcopy(_record())
+    record["decision_semantics"]["equal_on_both_pareto_dimensions_counts_as_dominance"] = False
+    assert any("static Pareto equality policy drifted" in finding for finding in scoring.validate_scoring(record))
+
+
+def test_scoring_rejects_remaining_hypothesis_drift() -> None:
+    record = copy.deepcopy(_record())
+    record["novelty_boundary"]["remaining_hypothesis"] = "broader_market_novelty_claim"
+    assert any("remaining hypothesis drifted" in finding for finding in scoring.validate_scoring(record))
