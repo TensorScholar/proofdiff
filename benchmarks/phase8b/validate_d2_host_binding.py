@@ -29,7 +29,10 @@ def _load(path: Path) -> dict[str, Any]:
 
 def _git_blob_sha(path: Path) -> str:
     data = path.read_bytes()
-    return hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
+    return hashlib.sha1(
+        f"blob {len(data)}\0".encode() + data,
+        usedforsecurity=False,
+    ).hexdigest()
 
 
 def validate_binding(*, require_host_ready: bool = False) -> list[str]:
