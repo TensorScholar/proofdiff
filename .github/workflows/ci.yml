@@ -45,6 +45,7 @@ jobs:
       - run: python benchmarks/phase8b/validate_d2a_authorization.py
       - run: python benchmarks/phase8b/validate_d2a_observation.py --require-unobserved
       - run: python -m benchmarks.phase8b.validate_d2b_scoring
+      - run: python benchmarks/phase8b/validate_d2_host_binding.py
       - run: python scripts/check_architecture.py
       - run: python scripts/security_scan.py
       - name: Set canonical build timestamp
