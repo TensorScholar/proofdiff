@@ -32,7 +32,10 @@ def _write(path: Path, value: dict[str, Any]) -> None:
 
 def _git_blob_sha(path: Path) -> str:
     data = path.read_bytes()
-    return hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
+    return hashlib.sha1(
+        f"blob {len(data)}\0".encode() + data,
+        usedforsecurity=False,
+    ).hexdigest()
 
 
 def _binding() -> dict[str, str]:
