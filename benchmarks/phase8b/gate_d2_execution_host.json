@@ -1,0 +1,43 @@
+{
+  "schema_version": "phase8b_d2_execution_host_v1",
+  "phase": "8B",
+  "status": "draft",
+  "historical_candidate_observation_state": "unobserved",
+  "d2_execution_authorized": false,
+  "target_runner_contract": {
+    "routing_label": "proofdiff-d2",
+    "default_labels_disabled": true,
+    "platform": "macOS",
+    "architecture": "ARM64",
+    "runner_version": "2.337.0",
+    "automatic_updates_disabled": true,
+    "dedicated_runner": true,
+    "persistent_runner": true
+  },
+  "target_runtime_contract": {
+    "python_version": "3.13.15",
+    "runtime_dependency_install": "none_for_d2_execution",
+    "candidate_runtime_bundle": "isolated_frozen_runner_and_candidate_only"
+  },
+  "target_sandbox_contract": {
+    "mechanism": "macos_sandbox_exec",
+    "scope": "candidate_subprocess_only",
+    "candidate_network_access": false,
+    "github_token_visible_to_candidate": false,
+    "repository_checkout_visible_to_candidate": false,
+    "host_home_visible_to_candidate": false,
+    "candidate_write_scope": "isolated_candidate_temp_only",
+    "isolation_claim": "sandbox_profile_capability_boundary_not_vm_isolation"
+  },
+  "verification": {
+    "dedicated_runner_registration": "operator_reported_registered",
+    "sandbox_smoke": "pending",
+    "d2_workflow_migration": "pending",
+    "frozen_blob_rebind": "pending",
+    "exact_head_ci": "pending"
+  },
+  "next_gate": {
+    "state": "blocked",
+    "condition": "The execution host may become ready only after the dedicated runner registration is independently verified, the machine-enforced sandbox smoke passes, D2a/D2b workflows migrate to the dedicated route, all affected pre-observation blobs are rebound, and exact-head CI/Conformance pass. Host readiness does not itself authorize D2a or D2b."
+  }
+}

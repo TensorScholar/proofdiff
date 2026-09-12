@@ -40,6 +40,7 @@ jobs:
       - run: python benchmarks/phase8b/validate_gate_d.py --require-freeze-ready
       - run: python benchmarks/phase8b/validate_gate_d1.py --require-freeze-ready
       - run: python benchmarks/phase8b/validate_security_acceptance.py --require-ready
+      - run: python benchmarks/phase8b/validate_d2_execution_host.py
       - run: python -m benchmarks.phase8b.validate_d2_preflight --require-ready
       - run: python benchmarks/phase8b/validate_d2a_authorization.py
       - run: python benchmarks/phase8b/validate_d2a_observation.py --require-unobserved
