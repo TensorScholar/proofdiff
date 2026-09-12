@@ -42,8 +42,7 @@ def test_candidate_process_uses_macos_sandbox_and_strips_repository_token(
 
     assert command[0] == str(sandbox_exec)
     assert command[1:3] == ["-f", str(profile.resolve())]
-    assert command[-3:] == ["-m", d2a.RUNNER_MODULE]
-    assert "-B" in command
+    assert command[-3:] == ["-B", "-m", d2a.RUNNER_MODULE]
     assert cwd == candidate_root.resolve()
     assert env["PYTHONPATH"] == str(candidate_root.resolve())
     assert env["HOME"] == str(candidate_temp.resolve())
@@ -56,7 +55,11 @@ def test_candidate_process_uses_macos_sandbox_and_strips_repository_token(
 def test_candidate_process_keeps_unsandboxed_path_only_for_synthetic_tests(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    for name in (d2a.CANDIDATE_ROOT_ENV, d2a.CANDIDATE_TEMP_ENV, d2a.SANDBOX_PROFILE_ENV):
+    for name in (
+        d2a.CANDIDATE_ROOT_ENV,
+        d2a.CANDIDATE_TEMP_ENV,
+        d2a.SANDBOX_PROFILE_ENV,
+    ):
         monkeypatch.delenv(name, raising=False)
 
     command, cwd, env = d2a._candidate_process()
