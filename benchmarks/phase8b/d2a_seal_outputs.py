@@ -21,6 +21,10 @@ ATTEMPT_SCHEMA = "phase8b_d2a_attempt_v3"
 COMMITMENT_SCHEMA = "phase8b_d2a_output_commitment_v1"
 START_MARKER_COMMAND_ENV = "D2A_START_MARKER_COMMAND"
 START_MARKER_REF_PREFIX = "refs/tags/phase8b-d2a-start-v1/"
+CANDIDATE_ROOT_ENV = "D2A_CANDIDATE_ROOT"
+CANDIDATE_TEMP_ENV = "D2A_CANDIDATE_TEMP"
+SANDBOX_PROFILE_ENV = "D2A_SANDBOX_PROFILE"
+SANDBOX_EXEC = Path("/usr/bin/sandbox-exec")
 
 
 def _canonical_bytes(value: Any) -> bytes:
@@ -87,17 +91,67 @@ def _output_relpath(payload_relpath: str) -> str:
 
 
 def _restricted_env() -> dict[str, str]:
-    keep = {"PATH", "PYTHONPATH", "PYTHONHOME", "LANG", "LC_ALL", "SYSTEMROOT"}
+    keep = {"PATH", "LANG", "LC_ALL", "SYSTEMROOT"}
     return {key: value for key, value in os.environ.items() if key in keep}
 
 
+def _candidate_process() -> tuple[list[str], Path, dict[str, str]]:
+    candidate_root_value = os.environ.get(CANDIDATE_ROOT_ENV)
+    candidate_temp_value = os.environ.get(CANDIDATE_TEMP_ENV)
+    sandbox_profile_value = os.environ.get(SANDBOX_PROFILE_ENV)
+    configured = [candidate_root_value, candidate_temp_value, sandbox_profile_value]
+
+    if any(configured) and not all(configured):
+        raise RuntimeError("incomplete D2 candidate sandbox configuration")
+
+    if not all(configured):
+        return [sys.executable, "-m", RUNNER_MODULE], ROOT, _restricted_env()
+
+    if sys.platform != "darwin":
+        raise RuntimeError("configured D2 candidate sandbox requires macOS")
+    if not SANDBOX_EXEC.is_file():
+        raise RuntimeError("configured D2 candidate sandbox executable is missing")
+
+    candidate_root = Path(str(candidate_root_value)).resolve()
+    candidate_temp = Path(str(candidate_temp_value)).resolve()
+    sandbox_profile = Path(str(sandbox_profile_value)).resolve()
+    if not candidate_root.is_dir():
+        raise RuntimeError("configured D2 candidate runtime root is missing")
+    if not candidate_temp.is_dir():
+        raise RuntimeError("configured D2 candidate temp root is missing")
+    if not sandbox_profile.is_file():
+        raise RuntimeError("configured D2 candidate sandbox profile is missing")
+
+    env = _restricted_env()
+    env.update(
+        {
+            "PYTHONPATH": str(candidate_root),
+            "HOME": str(candidate_temp),
+            "TMPDIR": str(candidate_temp),
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTHONNOUSERSITE": "1",
+        }
+    )
+    command = [
+        str(SANDBOX_EXEC),
+        "-f",
+        str(sandbox_profile),
+        sys.executable,
+        "-B",
+        "-m",
+        RUNNER_MODULE,
+    ]
+    return command, candidate_root, env
+
+
 def _invoke_once(raw: bytes) -> bytes:
+    command, cwd, env = _candidate_process()
     completed = subprocess.run(
-        [sys.executable, "-m", RUNNER_MODULE],
+        command,
         input=raw,
         capture_output=True,
-        cwd=ROOT,
-        env=_restricted_env(),
+        cwd=cwd,
+        env=env,
         check=False,
     )
     if completed.returncode != 0:

@@ -15,21 +15,25 @@ permissions:
 jobs:
   unblind-score:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: [proofdiff-d2]
     timeout-minutes: 20
     env:
       PYTHONPATH: ${{ github.workspace }}/src
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          persist-credentials: false
           fetch-depth: 1
-      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
-        with:
-          python-version: "3.13"
-          check-latest: false
+      - name: Verify dedicated D2 execution host
+        run: |
+          test "$(uname -s)" = "Darwin"
+          test "$(uname -m)" = "arm64"
+          test "$(python3.13 --version)" = "Python 3.13.15"
+          command -v gh >/dev/null
+          python3.13 benchmarks/phase8b/validate_d2_execution_host.py --require-ready
+          python3.13 benchmarks/phase8b/validate_d2_host_binding.py --require-host-ready
       - name: Verify every pre-unblind gate
         run: |
+          python() { python3.13 "$@"; }
           test "$GITHUB_REF_NAME" = "main"
           python benchmarks/phase8b/validate_corpus.py --require-freeze-ready
           python benchmarks/phase8b/validate_gate_b.py --require-freeze-ready
@@ -46,22 +50,16 @@ jobs:
         run: test "$PROVIDED" = "PHASE8B_D2B_UNBLIND_V1"
       - name: Materialize durable invocation-start marker expectations
         run: |
-          python - <<'PY'
+          python3.13 - <<'PY'
           import json
           import os
           from pathlib import Path
 
-          registry = json.loads(
-              Path("benchmarks/phase8b/gate_d2a_observation.json").read_text()
-          )
+          registry = json.loads(Path("benchmarks/phase8b/gate_d2a_observation.json").read_text())
           observed = registry["observed_execution"]
-
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as handle:
               handle.write(f"D2A_ARTIFACT_ID={observed['artifact_id']}\n")
-              handle.write(
-                  f"D2A_ARTIFACT_SHA256={observed['artifact_outer_sha256']}\n"
-              )
-
+              handle.write(f"D2A_ARTIFACT_SHA256={observed['artifact_outer_sha256']}\n")
           markers = []
           for attempt in registry["attempt_history"]:
               for marker in attempt["start_markers"]:
@@ -73,76 +71,37 @@ jobs:
                           "lock_commit_sha": attempt["lock_commit_sha"],
                       }
                   )
-
-          Path(
-              os.environ["RUNNER_TEMP"],
-              "d2a-start-markers.json",
-          ).write_text(
-              json.dumps(
-                  markers,
-                  sort_keys=True,
-                  separators=(",", ":"),
-                  ensure_ascii=True,
-              ),
+          Path(os.environ["RUNNER_TEMP"], "d2a-start-markers.json").write_text(
+              json.dumps(markers, sort_keys=True, separators=(",", ":"), ensure_ascii=True),
               encoding="ascii",
           )
           PY
       - name: Verify durable invocation-start markers
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          python - <<'PY'
+          python3.13 - <<'PY'
           import json
           import os
           import subprocess
           from pathlib import Path
 
-          markers = json.loads(
-              Path(
-                  os.environ["RUNNER_TEMP"],
-                  "d2a-start-markers.json",
-              ).read_text()
-          )
+          markers = json.loads(Path(os.environ["RUNNER_TEMP"], "d2a-start-markers.json").read_text())
           if not markers:
               raise SystemExit("sealed D2a registry has no durable start markers")
-
-          remote = (
-              "https://x-access-token:"
-              + os.environ["GH_TOKEN"]
-              + "@github.com/TensorScholar/proofdiff.git"
-          )
-
           for marker in markers:
               ref = marker["ref"]
               subprocess.run(
-                  [
-                      "git",
-                      "fetch",
-                      "--no-tags",
-                      "--force",
-                      remote,
-                      f"{ref}:{ref}",
-                  ],
+                  ["git", "fetch", "--no-tags", "--force", "origin", f"{ref}:{ref}"],
                   check=True,
                   stdout=subprocess.DEVNULL,
                   stderr=subprocess.DEVNULL,
               )
-
-              target = subprocess.check_output(
-                  ["git", "rev-parse", f"{ref}^{{}}"],
-                  text=True,
-              ).strip()
+              target = subprocess.check_output(["git", "rev-parse", f"{ref}^{{}}"], text=True).strip()
               if target != marker["lock_commit_sha"]:
-                  raise SystemExit(
-                      f"{ref}: tag target does not equal frozen lock commit"
-                  )
-
+                  raise SystemExit(f"{ref}: tag target does not equal frozen lock commit")
               contents = subprocess.check_output(
-                  ["git", "for-each-ref", "--format=%(contents)", ref],
-                  text=True,
+                  ["git", "for-each-ref", "--format=%(contents)", ref], text=True
               )
               observed = json.loads(contents)
-
               expected = {
                   "schema_version": "phase8b_d2a_invocation_start_v1",
                   "attempt_id": marker["attempt_id"],
@@ -151,15 +110,10 @@ jobs:
                   "input_sha256": marker["input_sha256"],
                   "frozen_execution_head_sha": marker["execution_head_sha"],
                   "lock_commit_sha": marker["lock_commit_sha"],
-                  "boundary": (
-                      "durable_marker_persisted_immediately_"
-                      "before_candidate_subprocess"
-                  ),
+                  "boundary": "durable_marker_persisted_immediately_before_candidate_subprocess",
               }
               if observed != expected:
-                  raise SystemExit(
-                      f"{ref}: durable invocation-start marker body drifted"
-                  )
+                  raise SystemExit(f"{ref}: durable invocation-start marker body drifted")
           PY
       - name: Download exact frozen D1 and sealed D2a artifacts
         env:
@@ -169,11 +123,20 @@ jobs:
           gh api "repos/TensorScholar/proofdiff/actions/artifacts/${D2A_ARTIFACT_ID}/zip" > "$RUNNER_TEMP/d2a.zip"
       - name: Verify outer archive identities before extraction
         run: |
-          echo "94a95e98e9faf2e8619ea521ac0b606d7303fc36840676cdbe489b0732f08440  $RUNNER_TEMP/d1.zip" | sha256sum -c -
-          echo "${D2A_ARTIFACT_SHA256}  $RUNNER_TEMP/d2a.zip" | sha256sum -c -
+          python3.13 - "$RUNNER_TEMP/d1.zip" "94a95e98e9faf2e8619ea521ac0b606d7303fc36840676cdbe489b0732f08440" "$RUNNER_TEMP/d2a.zip" "$D2A_ARTIFACT_SHA256" <<'PY'
+          import hashlib
+          import sys
+          from pathlib import Path
+
+          for path, expected in ((Path(sys.argv[1]), sys.argv[2]), (Path(sys.argv[3]), sys.argv[4])):
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              if digest != expected:
+                  raise SystemExit(f"{path.name}: outer SHA-256 mismatch: {digest}")
+              print(f"{path.name}_sha256={digest}")
+          PY
       - name: Unblind and score exactly once with frozen evaluator
         run: |
-          python -m benchmarks.phase8b.d2b_score \
+          python3.13 -m benchmarks.phase8b.d2b_score \
             --d1-artifact-zip "$RUNNER_TEMP/d1.zip" \
             --d1-sha256 94a95e98e9faf2e8619ea521ac0b606d7303fc36840676cdbe489b0732f08440 \
             --d2a-artifact-zip "$RUNNER_TEMP/d2a.zip" \

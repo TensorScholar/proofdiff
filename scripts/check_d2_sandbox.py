@@ -16,7 +16,14 @@ def _quote(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def render_profile(*, python_executable: Path, python_prefix: Path, allowed_root: Path) -> str:
+def render_profile(
+    *,
+    python_executable: Path,
+    python_prefix: Path,
+    read_roots: tuple[Path, ...],
+    write_root: Path,
+) -> str:
+    read_rules = "\n".join(f"    (subpath {_quote(str(path))})" for path in read_roots)
     return f"""\
 (version 1)
 (deny default)
@@ -33,12 +40,12 @@ def render_profile(*, python_executable: Path, python_prefix: Path, allowed_root
     (subpath "/private/etc")
     (subpath {_quote(str(python_prefix))})
     (literal {_quote(str(python_executable))})
-    (subpath {_quote(str(allowed_root))})
+{read_rules}
     (literal "/dev/null")
     (literal "/dev/urandom"))
 
 (allow file-write*
-    (subpath {_quote(str(allowed_root))}))
+    (subpath {_quote(str(write_root))}))
 
 (deny network*)
 """
@@ -61,6 +68,12 @@ allowed = Path(os.environ["PROOFDIFF_ALLOWED_FILE"])
 if allowed.read_text(encoding="utf-8") != "allowed":
     raise SystemExit("allowed read returned unexpected content")
 print("allowed_read=true")
+
+write_target = Path(os.environ["PROOFDIFF_ALLOWED_WRITE"])
+write_target.write_text("allowed", encoding="utf-8")
+if write_target.read_text(encoding="utf-8") != "allowed":
+    raise SystemExit("allowed write returned unexpected content")
+print("allowed_write=true")
 
 for label, path_env in (
     ("denied_read", "PROOFDIFF_DENIED_FILE"),
@@ -104,28 +117,32 @@ def run_smoke() -> None:
     python_prefix = Path(os.path.realpath(sys.base_prefix))
 
     with (
-        tempfile.TemporaryDirectory(prefix="proofdiff-d2-allowed-") as allowed_temp,
+        tempfile.TemporaryDirectory(prefix="proofdiff-d2-runtime-") as runtime_temp,
+        tempfile.TemporaryDirectory(prefix="proofdiff-d2-write-") as write_temp,
         tempfile.TemporaryDirectory(prefix="proofdiff-d2-denied-") as denied_temp,
     ):
-        allowed_root = Path(allowed_temp)
+        runtime_root = Path(runtime_temp)
+        write_root = Path(write_temp)
         denied_root = Path(denied_temp)
-        home = allowed_root / "home"
+        home = write_root / "home"
         home.mkdir()
 
-        allowed_file = allowed_root / "allowed.txt"
+        allowed_file = runtime_root / "allowed.txt"
         allowed_file.write_text("allowed", encoding="utf-8")
+        allowed_write = write_root / "allowed-write.txt"
         denied_file = denied_root / "secret.txt"
         denied_file.write_text("secret", encoding="utf-8")
         denied_write = denied_root / "write.txt"
 
-        probe = allowed_root / "probe.py"
+        probe = runtime_root / "probe.py"
         probe.write_text(_probe_source(), encoding="utf-8")
-        profile = allowed_root / "profile.sb"
+        profile = write_root / "profile.sb"
         profile.write_text(
             render_profile(
                 python_executable=python_executable,
                 python_prefix=python_prefix,
-                allowed_root=allowed_root,
+                read_roots=(runtime_root, write_root),
+                write_root=write_root,
             ),
             encoding="utf-8",
         )
@@ -135,10 +152,11 @@ def run_smoke() -> None:
             "LANG": os.environ.get("LANG", "C.UTF-8"),
             "LC_ALL": os.environ.get("LC_ALL", "C.UTF-8"),
             "HOME": str(home),
-            "TMPDIR": str(allowed_root),
+            "TMPDIR": str(write_root),
             "PYTHONDONTWRITEBYTECODE": "1",
             "PYTHONNOUSERSITE": "1",
             "PROOFDIFF_ALLOWED_FILE": str(allowed_file),
+            "PROOFDIFF_ALLOWED_WRITE": str(allowed_write),
             "PROOFDIFF_DENIED_FILE": str(denied_file),
             "PROOFDIFF_DENIED_WRITE": str(denied_write),
         }
@@ -151,7 +169,7 @@ def run_smoke() -> None:
                 "-B",
                 str(probe),
             ],
-            cwd=allowed_root,
+            cwd=runtime_root,
             env=env,
             capture_output=True,
             text=True,
@@ -167,6 +185,7 @@ def run_smoke() -> None:
         observed = set(completed.stdout.splitlines())
         required = {
             "allowed_read=true",
+            "allowed_write=true",
             "denied_read=true",
             "denied_write=true",
             "network_denied=true",
