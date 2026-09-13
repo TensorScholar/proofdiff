@@ -10,12 +10,13 @@ def _record() -> dict[str, object]:
     return json.loads(auth.AUTH_PATH.read_text(encoding="utf-8"))
 
 
-def test_current_draft_authorization_is_structurally_valid() -> None:
+def test_current_authorization_is_structurally_valid() -> None:
     assert auth.validate_authorization(_record()) == []
 
 
 def test_draft_cannot_authorize_execution() -> None:
     record = copy.deepcopy(_record())
+    record["authorization_status"] = "draft"
     record["d2_execution_authorized"] = True
     assert any("draft authorization must not authorize" in finding for finding in auth.validate_authorization(record))
 
@@ -23,9 +24,17 @@ def test_draft_cannot_authorize_execution() -> None:
 def test_ready_must_explicitly_authorize_d2a() -> None:
     record = copy.deepcopy(_record())
     record["authorization_status"] = "ready"
+    record["d2_execution_authorized"] = False
     assert any(
         "ready authorization must explicitly authorize" in finding for finding in auth.validate_authorization(record)
     )
+
+
+def test_ready_authorization_is_structurally_valid() -> None:
+    record = copy.deepcopy(_record())
+    record["authorization_status"] = "ready"
+    record["d2_execution_authorized"] = True
+    assert auth.validate_authorization(record) == []
 
 
 def test_authorization_rejects_candidate_or_artifact_drift() -> None:
