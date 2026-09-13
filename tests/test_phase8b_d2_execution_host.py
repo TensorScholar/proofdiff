@@ -21,26 +21,15 @@ def test_current_execution_host_record_is_valid() -> None:
 def test_ready_requires_every_verification_to_pass() -> None:
     record = copy.deepcopy(_record())
     record["status"] = "ready"
-    record["verification"]["dedicated_runner_registration"] = (
-        "operator_reported_registered"
-    )
+    record["verification"]["dedicated_runner_registration"] = "operator_reported_registered"
     record["verification"]["sandbox_smoke"] = "pending"
     record["verification"]["exact_head_ci"] = "pending"
 
     errors = validator.validate_record(record)
 
-    assert any(
-        "independently verified dedicated runner" in item
-        for item in errors
-    )
-    assert any(
-        "sandbox_smoke=passed" in item
-        for item in errors
-    )
-    assert any(
-        "exact_head_ci=passed" in item
-        for item in errors
-    )
+    assert any("independently verified dedicated runner" in item for item in errors)
+    assert any("sandbox_smoke=passed" in item for item in errors)
+    assert any("exact_head_ci=passed" in item for item in errors)
 
 
 def test_ready_record_can_never_authorize_d2() -> None:
