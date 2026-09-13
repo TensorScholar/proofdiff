@@ -17,6 +17,7 @@ D2A_WORKFLOW_PATH = ROOT / ".github" / "workflows" / "phase8b-gate-d2a.yml"
 D2B_WORKFLOW_PATH = ROOT / ".github" / "workflows" / "phase8b-gate-d2b.yml"
 BINDING_VALIDATOR_PATH = PHASE / "validate_d2_host_binding.py"
 SANDBOX_SMOKE_PATH = ROOT / "scripts" / "check_d2_sandbox.py"
+SAST_GATE_PATH = ROOT / "scripts" / "check_sast.py"
 
 
 def _load(path: Path) -> dict[str, Any]:
@@ -95,6 +96,7 @@ def expected_updates() -> dict[str, str]:
         "d2b_workflow": _git_blob_sha(D2B_WORKFLOW_PATH),
         "binding_validator": _git_blob_sha(BINDING_VALIDATOR_PATH),
         "sandbox_smoke": _git_blob_sha(SANDBOX_SMOKE_PATH),
+        "sast_gate": _git_blob_sha(SAST_GATE_PATH),
     }
 
 
@@ -114,6 +116,7 @@ def apply_rebind() -> dict[str, str]:
         raise RuntimeError("D2a frozen_dependencies missing")
     auth_deps["d2a_sealer"]["git_blob_sha"] = hashes["d2a_sealer"]
     auth_deps["d2a_workflow"]["git_blob_sha"] = hashes["d2a_workflow"]
+    auth_deps["sast_gate"]["git_blob_sha"] = hashes["sast_gate"]
     auth["execution_host_binding"] = binding
     contract = auth.get("execution_contract")
     if not isinstance(contract, dict):
@@ -152,6 +155,7 @@ def apply_rebind() -> dict[str, str]:
     scoring_deps["d2a_sealer"]["git_blob_sha"] = hashes["d2a_sealer"]
     scoring_deps["d2a_workflow"]["git_blob_sha"] = hashes["d2a_workflow"]
     scoring_deps["d2b_workflow"]["git_blob_sha"] = hashes["d2b_workflow"]
+    scoring_deps["sast_gate"]["git_blob_sha"] = hashes["sast_gate"]
     scoring["execution_host_binding"] = binding
     registry = scoring.get("pre_observation_registry")
     if not isinstance(registry, dict):
@@ -202,11 +206,13 @@ def check_rebind() -> list[str]:
     checks = {
         "auth sealer": auth_deps.get("d2a_sealer", {}).get("git_blob_sha") == hashes["d2a_sealer"],
         "auth D2a workflow": auth_deps.get("d2a_workflow", {}).get("git_blob_sha") == hashes["d2a_workflow"],
+        "auth SAST gate": auth_deps.get("sast_gate", {}).get("git_blob_sha") == hashes["sast_gate"],
         "observation sealer": expected_inputs.get("d2a_sealer_blob_sha") == hashes["d2a_sealer"],
         "observation D2a workflow": expected_inputs.get("d2a_workflow_blob_sha") == hashes["d2a_workflow"],
         "D2b sealer": scoring_deps.get("d2a_sealer", {}).get("git_blob_sha") == hashes["d2a_sealer"],
         "D2b D2a workflow": scoring_deps.get("d2a_workflow", {}).get("git_blob_sha") == hashes["d2a_workflow"],
         "D2b workflow": scoring_deps.get("d2b_workflow", {}).get("git_blob_sha") == hashes["d2b_workflow"],
+        "D2b SAST gate": scoring_deps.get("sast_gate", {}).get("git_blob_sha") == hashes["sast_gate"],
         "auth binding": auth.get("execution_host_binding") == binding,
         "scoring binding": scoring.get("execution_host_binding") == binding,
         "registry anchor": registry.get("git_blob_sha_at_preregistration") == _git_blob_sha(OBSERVATION_PATH),
