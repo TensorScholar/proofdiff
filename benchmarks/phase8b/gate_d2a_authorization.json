@@ -3,11 +3,11 @@
   "phase": "8B",
   "gate": "D",
   "subgate": "D2a-authorization",
-  "authorization_status": "draft",
+  "authorization_status": "ready",
   "source_of_truth_issue": "https://github.com/TensorScholar/proofdiff/issues/18",
   "base_main_sha": "93e46ae36fd377a8b694afa8981e33382bebd19b",
   "historical_candidate_observation_state": "unobserved",
-  "d2_execution_authorized": false,
+  "d2_execution_authorized": true,
   "frozen_dependencies": {
     "gate_d1": {
       "path": "benchmarks/phase8b/gate_d1.json",
