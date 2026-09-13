@@ -63,6 +63,7 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install -e . "bandit==1.9.4" "pip-audit==2.10.1"
       - run: python scripts/check_sast.py
-      - run: python scripts/check_d2_sandbox.py
+      # D2 sandbox smoke is host-bound and is validated by the
+      # dedicated D2 execution-host gate, not setup-python CI.
       - run: python scripts/security_scan.py
       - run: python -m pip_audit
