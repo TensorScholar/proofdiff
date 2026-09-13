@@ -118,7 +118,7 @@
   },
   "execution_host_binding": {
     "validator_path": "benchmarks/phase8b/validate_d2_host_binding.py",
-    "validator_git_blob_sha": "33f7acd868b022dba51474404ab59c04bf97103f",
+    "validator_git_blob_sha": "9ba64bc24221caa8ccf4a89bfea47088aefd7585",
     "sandbox_smoke_path": "scripts/check_d2_sandbox.py",
     "sandbox_smoke_git_blob_sha": "3e2cf06bb63b622e2492e81970e3b17b7e1fe1e7"
   }

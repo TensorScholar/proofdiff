@@ -53,20 +53,80 @@ def validate_binding(*, require_host_ready: bool = False) -> list[str]:
     observation = _load(OBSERVATION_PATH)
     findings.extend(f"host: {item}" for item in validate_host(host))
 
-    expect(observation.get("observation_status") == "unobserved", "host migration must remain pre-observation")
+    observation_status = observation.get("observation_status")
+    invocation_count = observation.get("historical_candidate_invocation_count")
+    auth_status = auth.get("authorization_status")
+    d2a_authorized = auth.get("d2_execution_authorized")
+    scoring_status = scoring.get("scoring_status")
+    d2b_authorized = scoring.get("d2b_unblind_authorized")
+
     expect(
-        observation.get("historical_candidate_invocation_count") == 0, "host migration must keep invocation count zero"
+        observation_status in {"unobserved", "partial_observed", "sealed"},
+        "D2 observation status is invalid",
     )
-    expect(auth.get("d2_execution_authorized") is False, "host migration must not authorize D2a")
-    expect(scoring.get("d2b_unblind_authorized") is False, "host migration must not authorize D2b")
+    expect(
+        isinstance(invocation_count, int) and not isinstance(invocation_count, bool) and invocation_count >= 0,
+        "D2 invocation count must be a non-negative integer",
+    )
+
+    if observation_status == "unobserved":
+        expect(
+            invocation_count == 0,
+            "unobserved D2 binding must keep invocation count zero",
+        )
+    elif observation_status in {"partial_observed", "sealed"}:
+        expect(
+            isinstance(invocation_count, int) and not isinstance(invocation_count, bool) and invocation_count > 0,
+            "observed D2 binding requires a positive invocation count",
+        )
+
+    expect(
+        (auth_status == "draft" and d2a_authorized is False) or (auth_status == "ready" and d2a_authorized is True),
+        "D2a authorization status/flag mismatch",
+    )
+    expect(
+        (scoring_status == "draft" and d2b_authorized is False)
+        or (scoring_status == "ready" and d2b_authorized is True),
+        "D2b scoring status/authorization mismatch",
+    )
 
     host_status = host.get("status")
+
     if require_host_ready:
-        expect(host_status == "ready", "D2 execution host is not ready")
-    if auth.get("authorization_status") == "ready":
-        expect(host_status == "ready", "ready D2a authorization requires ready D2 host")
-    if scoring.get("scoring_status") == "ready":
-        expect(host_status == "ready", "ready D2b scoring requires ready D2 host")
+        expect(
+            host_status == "ready",
+            "D2 execution host is not ready",
+        )
+
+    if scoring_status == "ready":
+        expect(
+            host_status == "ready",
+            "ready D2b scoring requires ready D2 host",
+        )
+
+    if auth_status == "ready":
+        expect(
+            host_status == "ready",
+            "ready D2a authorization requires ready D2 host",
+        )
+        expect(
+            scoring_status == "ready" and d2b_authorized is True,
+            "ready D2a authorization requires ready D2b scoring",
+        )
+
+    if observation_status in {"partial_observed", "sealed"}:
+        expect(
+            host_status == "ready",
+            "observed D2 state requires ready D2 host",
+        )
+        expect(
+            auth_status == "ready" and d2a_authorized is True,
+            "observed D2 state requires ready D2a authorization",
+        )
+        expect(
+            scoring_status == "ready" and d2b_authorized is True,
+            "observed D2 state requires ready D2b scoring",
+        )
 
     expected_binding = {
         "validator_path": "benchmarks/phase8b/validate_d2_host_binding.py",
