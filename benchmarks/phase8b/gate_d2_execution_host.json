@@ -32,8 +32,8 @@
   "verification": {
     "dedicated_runner_registration": "operator_reported_registered",
     "sandbox_smoke": "pending",
-    "d2_workflow_migration": "pending",
-    "frozen_blob_rebind": "pending",
+    "d2_workflow_migration": "passed",
+    "frozen_blob_rebind": "passed",
     "exact_head_ci": "pending"
   },
   "next_gate": {

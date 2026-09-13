@@ -15,8 +15,8 @@
     "expected_output_count": 46,
     "candidate_blob_sha": "c4668c5fb3e2e4f299d5d6a3b3adb0accbe68817",
     "blind_runner_blob_sha": "6ca737c4fcd7a755e6e1d67b8b483e4e65f50a2b",
-    "d2a_sealer_blob_sha": "fb487c42f28877382d05ea8e1e693304250172c7",
-    "d2a_workflow_blob_sha": "9c6c6ddf4b28a593840de225a514685b48960604",
+    "d2a_sealer_blob_sha": "c3ab358e697bdd692e5261d9493c7104cff256e1",
+    "d2a_workflow_blob_sha": "5cb13092ef1b4d026a779a105ff508107296181a",
     "observation_lock_path": "benchmarks/phase8b/d2a_observation_lock.json"
   },
   "attempt_history": [],
