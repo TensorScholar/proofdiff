@@ -10,20 +10,27 @@ def _record() -> dict[str, object]:
     return json.loads(scoring.GATE_PATH.read_text(encoding="utf-8"))
 
 
-def test_current_draft_scoring_preregistration_is_structurally_valid() -> None:
+def test_current_scoring_preregistration_is_structurally_valid() -> None:
     record = _record()
-    assert record["scoring_status"] == "draft"
+    assert record["scoring_status"] in {"draft", "ready"}
     assert scoring.validate_scoring(record) == []
 
 
 def test_draft_cannot_authorize_unblind_and_ready_must_authorize_frozen_scorer() -> None:
     record = copy.deepcopy(_record())
+    record["scoring_status"] = "draft"
     record["d2b_unblind_authorized"] = True
     assert any("draft scoring must not authorize" in finding for finding in scoring.validate_scoring(record))
 
     record = copy.deepcopy(_record())
     record["scoring_status"] = "ready"
+    record["d2b_unblind_authorized"] = False
     assert any("ready scoring must authorize" in finding for finding in scoring.validate_scoring(record))
+
+    record = copy.deepcopy(_record())
+    record["scoring_status"] = "ready"
+    record["d2b_unblind_authorized"] = True
+    assert scoring.validate_scoring(record) == []
 
 
 def test_scoring_rejects_scorer_blob_drift_and_comparator_reordering() -> None:
