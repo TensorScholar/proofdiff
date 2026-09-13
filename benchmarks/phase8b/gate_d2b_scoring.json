@@ -3,11 +3,11 @@
   "phase": "8B",
   "gate": "D",
   "subgate": "D2b-scoring",
-  "scoring_status": "draft",
+  "scoring_status": "ready",
   "source_of_truth_issue": "https://github.com/TensorScholar/proofdiff/issues/18",
   "base_main_sha": "165937ad4598abe05c8d24c9b53c7b2091af110c",
   "historical_candidate_observation_state_at_scoring_preregistration": "unobserved",
-  "d2b_unblind_authorized": false,
+  "d2b_unblind_authorized": true,
   "preflight_data_source": "synthetic_only",
   "frozen_dependencies": {
     "corpus": {
