@@ -1,0 +1,129 @@
+{
+  "schema_version": "phase8b_security_acceptance_v1",
+  "phase": "8B",
+  "status": "ready",
+  "historical_candidate_observation_state": "unobserved",
+  "codeql": {
+    "status": "unavailable",
+    "classification": "github_account_billing_prevented_job_start",
+    "workflow_run_id": 34622519900,
+    "head_sha": "46ca92aeb1393ccf33db732addd946c8dc93a35d",
+    "job_started": false,
+    "treated_as_pass": false,
+    "replacement_required": true
+  },
+  "replacement_gate": {
+    "runner_labels": [
+      "self-hosted",
+      "macOS",
+      "ARM64"
+    ],
+    "python_version": "3.13",
+    "bandit": {
+      "version": "1.9.4",
+      "roots": [
+        "src",
+        "scripts",
+        "benchmarks"
+      ],
+      "severity_threshold": "MEDIUM",
+      "confidence_threshold": "MEDIUM",
+      "policy": "exact_reviewed_finding_multiset",
+      "reviewed_findings": [
+        {
+          "path": "benchmarks/phase8b/d2_blind_runner.py",
+          "test_id": "B324",
+          "severity": "HIGH",
+          "confidence": "HIGH",
+          "rationale": "git_object_id_compatibility_not_security_hash"
+        },
+        {
+          "path": "benchmarks/phase8b/d2b_score.py",
+          "test_id": "B324",
+          "severity": "HIGH",
+          "confidence": "HIGH",
+          "rationale": "git_object_id_compatibility_not_security_hash"
+        },
+        {
+          "path": "benchmarks/phase8b/materialize_gate_d_inputs.py",
+          "test_id": "B324",
+          "severity": "HIGH",
+          "confidence": "HIGH",
+          "rationale": "git_object_id_compatibility_not_security_hash"
+        },
+        {
+          "path": "benchmarks/phase8b/validate_d2_preflight.py",
+          "test_id": "B324",
+          "severity": "HIGH",
+          "confidence": "HIGH",
+          "rationale": "git_object_id_compatibility_not_security_hash"
+        },
+        {
+          "path": "benchmarks/phase8b/validate_d2a_authorization.py",
+          "test_id": "B324",
+          "severity": "HIGH",
+          "confidence": "HIGH",
+          "rationale": "git_object_id_compatibility_not_security_hash"
+        },
+        {
+          "path": "benchmarks/phase8b/validate_d2a_observation.py",
+          "test_id": "B324",
+          "severity": "HIGH",
+          "confidence": "HIGH",
+          "rationale": "git_object_id_compatibility_not_security_hash"
+        },
+        {
+          "path": "benchmarks/phase8b/validate_d2b_scoring.py",
+          "test_id": "B324",
+          "severity": "HIGH",
+          "confidence": "HIGH",
+          "rationale": "git_object_id_compatibility_not_security_hash"
+        },
+        {
+          "path": "benchmarks/phase8b/validate_gate_d.py",
+          "test_id": "B324",
+          "severity": "HIGH",
+          "confidence": "HIGH",
+          "rationale": "git_object_id_compatibility_not_security_hash"
+        },
+        {
+          "path": "benchmarks/phase8b/validate_gate_d1.py",
+          "test_id": "B324",
+          "severity": "HIGH",
+          "confidence": "HIGH",
+          "rationale": "git_object_id_compatibility_not_security_hash"
+        },
+        {
+          "path": "benchmarks/phase8b/validate_gate_d_inputs.py",
+          "test_id": "B324",
+          "severity": "HIGH",
+          "confidence": "HIGH",
+          "rationale": "git_object_id_compatibility_not_security_hash"
+        },
+        {
+          "path": "src/proofdiff/engine/io.py",
+          "test_id": "B506",
+          "severity": "MEDIUM",
+          "confidence": "HIGH",
+          "rationale": "custom_loader_subclasses_yaml_safe_loader_and_only_adds_duplicate_key_rejection"
+        }
+      ]
+    },
+    "native_security_scan": {
+      "path": "scripts/security_scan.py",
+      "required": true
+    },
+    "dependency_audit": {
+      "tool": "pip-audit",
+      "version": "2.10.1",
+      "zero_known_vulnerabilities_required": true
+    }
+  },
+  "acceptance_semantics": {
+    "unexpected_bandit_finding_at_or_above_threshold": "fail",
+    "missing_reviewed_bandit_finding": "fail_and_require_policy_review",
+    "global_bandit_test_id_suppression": false,
+    "codeql_unavailable_is_not_codeql_pass": true,
+    "replacement_gate_must_pass_before_d2_authorization": true
+  }
+}

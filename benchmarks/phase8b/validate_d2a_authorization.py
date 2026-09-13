@@ -67,10 +67,16 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
     )
 
     if status == "draft":
-        _expect(findings, record.get("d2_execution_authorized") is False, "draft authorization must not authorize D2")
+        _expect(
+            findings,
+            record.get("d2_execution_authorized") is False,
+            "draft authorization must not authorize D2",
+        )
     elif status == "ready":
         _expect(
-            findings, record.get("d2_execution_authorized") is True, "ready authorization must explicitly authorize D2a"
+            findings,
+            record.get("d2_execution_authorized") is True,
+            "ready authorization must explicitly authorize D2a",
         )
 
     dependencies = record.get("frozen_dependencies")
@@ -81,6 +87,9 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
         "blind_runner": "benchmarks/phase8b/d2_blind_runner.py",
         "d2a_sealer": "benchmarks/phase8b/d2a_seal_outputs.py",
         "d2a_workflow": ".github/workflows/phase8b-gate-d2a.yml",
+        "security_acceptance": "benchmarks/phase8b/security_acceptance.json",
+        "validate_security_acceptance": "benchmarks/phase8b/validate_security_acceptance.py",
+        "sast_gate": "scripts/check_sast.py",
     }
     if not isinstance(dependencies, dict):
         return [*findings, "frozen_dependencies must be an object"]
@@ -121,10 +130,26 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
     if not isinstance(artifact, dict):
         findings.append("frozen_input_artifact must be an object")
     else:
-        _expect(findings, artifact.get("workflow_run_id") == d1_artifact.get("workflow_run_id"), "D1 run drifted")
-        _expect(findings, artifact.get("artifact_id") == d1_artifact.get("artifact_id"), "D1 artifact ID drifted")
-        _expect(findings, artifact.get("artifact_name") == d1_artifact.get("artifact_name"), "D1 artifact name drifted")
-        _expect(findings, artifact.get("outer_sha256") == d1_artifact.get("sha256"), "D1 outer digest drifted")
+        _expect(
+            findings,
+            artifact.get("workflow_run_id") == d1_artifact.get("workflow_run_id"),
+            "D1 run drifted",
+        )
+        _expect(
+            findings,
+            artifact.get("artifact_id") == d1_artifact.get("artifact_id"),
+            "D1 artifact ID drifted",
+        )
+        _expect(
+            findings,
+            artifact.get("artifact_name") == d1_artifact.get("artifact_name"),
+            "D1 artifact name drifted",
+        )
+        _expect(
+            findings,
+            artifact.get("outer_sha256") == d1_artifact.get("sha256"),
+            "D1 outer digest drifted",
+        )
         _expect(
             findings,
             artifact.get("input_manifest_digest") == d1_bundle.get("input_manifest_digest"),
@@ -145,26 +170,68 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
     if not isinstance(contract, dict):
         findings.append("execution_contract must be an object")
     else:
-        _expect(findings, contract.get("trigger") == "workflow_dispatch_only", "D2a trigger must remain manual-only")
+        _expect(
+            findings,
+            contract.get("trigger") == "workflow_dispatch_only",
+            "D2a trigger must remain manual-only",
+        )
         _expect(
             findings,
             contract.get("authorization_phrase") == "PHASE8B_D2A_FIRST_OBSERVATION_V1",
             "D2a authorization phrase drifted",
         )
-        _expect(findings, contract.get("candidate_invocations_per_payload_per_attempt") == 1, "D2a must invoke once")
+        _expect(
+            findings,
+            contract.get("candidate_invocations_per_payload_per_attempt") == 1,
+            "D2a must invoke once",
+        )
         for field in (
             "input_rematerialization_forbidden",
             "outer_artifact_digest_verification_required",
             "safe_extraction_required",
             "closed_set_D1_validation_required_before_invocation",
+            "durable_observation_lock_required_before_invocation",
+            "durable_invocation_start_marker_required_before_candidate_subprocess",
+            "d2b_scoring_preregistration_anchor_required_in_observation_lock",
+            "d2b_scoring_ready_required_before_observation_lock",
+            "replacement_security_gate_ready_required_before_observation_lock",
             "per_output_hash_required",
             "closed_set_output_commitment_required",
+            "invocation_start_ledger_required",
             "partial_attempt_preservation_required",
             "output_replacement_forbidden",
         ):
             _expect(findings, contract.get(field) is True, f"D2a contract must require {field}")
+        _expect(
+            findings,
+            contract.get("durable_observation_lock_path") == "benchmarks/phase8b/d2a_observation_lock.json",
+            "D2a durable observation lock path drifted",
+        )
+        _expect(
+            findings,
+            contract.get("durable_observation_lock_write_scope")
+            == "fast_forward_commit_from_exact_execution_head_to_main",
+            "D2a durable observation lock write scope drifted",
+        )
+        _expect(
+            findings,
+            contract.get("main_movement_between_validation_and_lock") == "fail_closed_non_fast_forward_push",
+            "D2a main-movement race policy drifted",
+        )
+        _expect(
+            findings,
+            contract.get("durable_invocation_start_marker_transport") == "unique_annotated_git_tag",
+            "D2a durable invocation-start marker transport drifted",
+        )
+        _expect(
+            findings,
+            contract.get("durable_invocation_start_marker_ref_prefix") == "refs/tags/phase8b-d2a-start-v1/",
+            "D2a invocation-start marker ref prefix drifted",
+        )
+
         for field in (
             "candidate_network_access",
+            "candidate_repository_write_token_access",
             "candidate_evaluator_metadata_access",
             "ground_truth_access_during_D2a",
             "baseline_scoring_during_D2a",
@@ -177,34 +244,170 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
     if not isinstance(semantics, dict):
         findings.append("first_observation_semantics must be an object")
     else:
+        boundary = "first historical/control blind runner invocation"
         _expect(
             findings,
-            semantics.get("observation_lock_starts_at") == "first historical/control blind runner invocation",
+            semantics.get("observation_lock_committed_before") == boundary,
+            "observation lock persistence boundary drifted",
+        )
+        _expect(
+            findings,
+            semantics.get("observation_lock_starts_at") == boundary,
             "observation-lock boundary drifted",
         )
-        _expect(findings, semantics.get("failed_partial_attempt_is_observation") is True, "partial failure must count")
-        _expect(findings, semantics.get("all_attempts_append_only") is True, "attempt history must be append-only")
+        _expect(
+            findings,
+            semantics.get("candidate_observation_boundary")
+            == ("durable_invocation_start_marker_persisted_immediately_before_candidate_subprocess"),
+            "candidate observation boundary drifted",
+        )
+        _expect(
+            findings,
+            semantics.get("marker_persisted_but_subprocess_not_confirmed_counts_as_observation") is True,
+            "durable start marker must conservatively count as observation",
+        )
+        _expect(
+            findings,
+            semantics.get("failed_partial_attempt_is_observation") is True,
+            "partial failure must count",
+        )
+        _expect(
+            findings,
+            semantics.get("identical_replay_only_for_infrastructure_recovery") is True,
+            "replay policy drifted",
+        )
+        _expect(
+            findings,
+            semantics.get("all_attempts_append_only") is True,
+            "attempt history must be append-only",
+        )
         _expect(
             findings,
             semantics.get("candidate_or_protocol_tuning_after_first_invocation") == "invalid_experiment",
             "candidate/protocol rescue tuning rule drifted",
+        )
+        _expect(
+            findings,
+            semantics.get("threshold_or_baseline_tuning_after_first_invocation") == "invalid_experiment",
+            "threshold/baseline rescue tuning rule drifted",
         )
 
     workflow = (ROOT / expected_paths["d2a_workflow"]).read_text(encoding="utf-8")
     _expect(findings, "workflow_dispatch:" in workflow, "D2a workflow must expose workflow_dispatch")
     _expect(findings, "pull_request:" not in workflow, "D2a workflow must not run on pull_request")
     _expect(findings, "push:" not in workflow, "D2a workflow must not run on push")
+    _expect(findings, "contents: write" in workflow, "D2a workflow must persist durable repository lock")
     _expect(findings, "9946174613" in workflow, "D2a workflow must pin the D1 artifact ID")
-    _expect(findings, str(artifact.get("outer_sha256")) in workflow, "D2a workflow must pin the D1 outer digest")
-    _expect(findings, str(contract.get("authorization_phrase")) in workflow, "D2a workflow must require frozen phrase")
+    _expect(
+        findings,
+        str(artifact.get("outer_sha256")) in workflow,
+        "D2a workflow must pin the D1 outer digest",
+    )
+    _expect(
+        findings,
+        str(contract.get("authorization_phrase")) in workflow,
+        "D2a workflow must require frozen phrase",
+    )
+    _expect(
+        findings,
+        "validate_d2a_observation.py --require-unobserved" in workflow,
+        "D2a workflow must fail closed if observation is no longer unobserved",
+    )
+    _expect(
+        findings,
+        "benchmarks/phase8b/d2a_observation_lock.json" in workflow,
+        "D2a workflow must create the frozen observation lock path",
+    )
+    _expect(
+        findings,
+        'test "$(git rev-parse HEAD)" = "$GITHUB_SHA"' in workflow,
+        "D2a workflow must bind observation lock parent to exact execution head",
+    )
+    _expect(
+        findings,
+        'test ! -e "$LOCK_PATH"' in workflow,
+        "D2a workflow must refuse to overwrite an existing observation lock",
+    )
+    _expect(
+        findings,
+        'test "$(git diff --cached --name-only)" = "$LOCK_PATH"' in workflow,
+        "D2a workflow must stage only the observation lock",
+    )
+    _expect(
+        findings,
+        'git commit -m "phase8b: persist D2a observation lock before candidate invocation"' in workflow,
+        "D2a workflow must commit observation lock before candidate invocation",
+    )
+    _expect(
+        findings,
+        "HEAD:main" in workflow,
+        "D2a workflow must fast-forward exact lock commit to main",
+    )
+    _expect(
+        findings,
+        "--method" not in workflow and "branch=main" not in workflow,
+        "D2a workflow must not use latest-main Contents API lock semantics",
+    )
+    _expect(findings, 'test "$GITHUB_REF_NAME" = "main"' in workflow, "D2a workflow must run only on main")
+    _expect(
+        findings,
+        "D2A_START_MARKER_COMMAND" in workflow,
+        "D2a workflow must configure durable invocation-start marker command",
+    )
+    _expect(
+        findings,
+        "phase8b-d2a-start-v1/" in workflow,
+        "D2a workflow must use frozen durable start-marker ref namespace",
+    )
+    _expect(
+        findings,
+        "d2b_scoring_preregistration_blob_sha" in workflow,
+        "D2a lock must anchor exact D2b preregistration blob",
+    )
+    _expect(
+        findings,
+        "python -m benchmarks.phase8b.validate_d2b_scoring --require-ready" in workflow,
+        "D2a workflow must require ready frozen D2b scoring before observation lock",
+    )
+    _expect(
+        findings,
+        "python benchmarks/phase8b/validate_security_acceptance.py --require-ready" in workflow,
+        "D2a workflow must require frozen replacement security gate before observation lock",
+    )
+    _expect(
+        findings,
+        "persist-d2a-start-marker.sh" in workflow,
+        "D2a workflow must persist a durable marker before candidate execution",
+    )
     _expect(findings, "if: always()" in workflow, "D2a workflow must preserve partial attempts on failure")
 
-    sealer_modules = _imported_modules(ROOT / expected_paths["d2a_sealer"])
+    sealer_path = ROOT / expected_paths["d2a_sealer"]
+    sealer_modules = _imported_modules(sealer_path)
     forbidden = {"corpus", "gate_b", "methods", "ground_truth"}
     leaked = sorted(module for module in sealer_modules if any(fragment in module for fragment in forbidden))
     _expect(findings, not leaked, f"D2a sealer imports scoring/ground-truth modules: {leaked}")
     _expect(
-        findings, "benchmarks.phase8b.d2_blind_runner" not in sealer_modules, "sealer must invoke runner as process"
+        findings,
+        "benchmarks.phase8b.d2_blind_runner" not in sealer_modules,
+        "sealer must invoke runner as process",
+    )
+    sealer_text = sealer_path.read_text(encoding="utf-8")
+    _expect(
+        findings,
+        '"invocations": []' in sealer_text and '"status": "started"' in sealer_text,
+        "D2a sealer must persist invocation-start ledger",
+    )
+    _expect(
+        findings,
+        "GH_TOKEN" not in sealer_text,
+        "D2a sealer must not expose repository write token to candidate execution",
+    )
+    _expect(
+        findings,
+        "START_MARKER_COMMAND_ENV" in sealer_text
+        and "_persist_start_marker" in sealer_text
+        and '"start_marker_ref"' in sealer_text,
+        "D2a sealer must bind every candidate invocation to a durable start marker",
     )
 
     novelty = record.get("novelty_boundary")

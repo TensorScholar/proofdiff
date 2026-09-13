@@ -17,8 +17,14 @@ from benchmarks.phase8b.validate_gate_d_inputs import validate_manifest
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNNER_MODULE = "benchmarks.phase8b.d2_blind_runner"
-ATTEMPT_SCHEMA = "phase8b_d2a_attempt_v1"
+ATTEMPT_SCHEMA = "phase8b_d2a_attempt_v3"
 COMMITMENT_SCHEMA = "phase8b_d2a_output_commitment_v1"
+START_MARKER_COMMAND_ENV = "D2A_START_MARKER_COMMAND"
+START_MARKER_REF_PREFIX = "refs/tags/phase8b-d2a-start-v1/"
+CANDIDATE_ROOT_ENV = "D2A_CANDIDATE_ROOT"
+CANDIDATE_TEMP_ENV = "D2A_CANDIDATE_TEMP"
+SANDBOX_PROFILE_ENV = "D2A_SANDBOX_PROFILE"
+SANDBOX_EXEC = Path("/usr/bin/sandbox-exec")
 
 
 def _canonical_bytes(value: Any) -> bytes:
@@ -85,17 +91,67 @@ def _output_relpath(payload_relpath: str) -> str:
 
 
 def _restricted_env() -> dict[str, str]:
-    keep = {"PATH", "PYTHONPATH", "PYTHONHOME", "LANG", "LC_ALL", "SYSTEMROOT"}
+    keep = {"PATH", "LANG", "LC_ALL", "SYSTEMROOT"}
     return {key: value for key, value in os.environ.items() if key in keep}
 
 
+def _candidate_process() -> tuple[list[str], Path, dict[str, str]]:
+    candidate_root_value = os.environ.get(CANDIDATE_ROOT_ENV)
+    candidate_temp_value = os.environ.get(CANDIDATE_TEMP_ENV)
+    sandbox_profile_value = os.environ.get(SANDBOX_PROFILE_ENV)
+    configured = [candidate_root_value, candidate_temp_value, sandbox_profile_value]
+
+    if any(configured) and not all(configured):
+        raise RuntimeError("incomplete D2 candidate sandbox configuration")
+
+    if not all(configured):
+        return [sys.executable, "-m", RUNNER_MODULE], ROOT, _restricted_env()
+
+    if sys.platform != "darwin":
+        raise RuntimeError("configured D2 candidate sandbox requires macOS")
+    if not SANDBOX_EXEC.is_file():
+        raise RuntimeError("configured D2 candidate sandbox executable is missing")
+
+    candidate_root = Path(str(candidate_root_value)).resolve()
+    candidate_temp = Path(str(candidate_temp_value)).resolve()
+    sandbox_profile = Path(str(sandbox_profile_value)).resolve()
+    if not candidate_root.is_dir():
+        raise RuntimeError("configured D2 candidate runtime root is missing")
+    if not candidate_temp.is_dir():
+        raise RuntimeError("configured D2 candidate temp root is missing")
+    if not sandbox_profile.is_file():
+        raise RuntimeError("configured D2 candidate sandbox profile is missing")
+
+    env = _restricted_env()
+    env.update(
+        {
+            "PYTHONPATH": str(candidate_root),
+            "HOME": str(candidate_temp),
+            "TMPDIR": str(candidate_temp),
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTHONNOUSERSITE": "1",
+        }
+    )
+    command = [
+        str(SANDBOX_EXEC),
+        "-f",
+        str(sandbox_profile),
+        sys.executable,
+        "-B",
+        "-m",
+        RUNNER_MODULE,
+    ]
+    return command, candidate_root, env
+
+
 def _invoke_once(raw: bytes) -> bytes:
+    command, cwd, env = _candidate_process()
     completed = subprocess.run(
-        [sys.executable, "-m", RUNNER_MODULE],
+        command,
         input=raw,
         capture_output=True,
-        cwd=ROOT,
-        env=_restricted_env(),
+        cwd=cwd,
+        env=env,
         check=False,
     )
     if completed.returncode != 0:
@@ -109,6 +165,45 @@ def _invoke_once(raw: bytes) -> bytes:
     return completed.stdout
 
 
+def _persist_attempt(path: Path, attempt: dict[str, Any]) -> None:
+    path.write_bytes(_canonical_bytes(attempt))
+
+
+def _persist_start_marker(
+    *,
+    attempt_id: str,
+    sequence: int,
+    payload_relpath: str,
+    input_sha256: str,
+) -> str:
+    command = os.environ.get(START_MARKER_COMMAND_ENV)
+    if not command:
+        raise RuntimeError("durable invocation-start marker command is not configured")
+
+    expected_ref = f"{START_MARKER_REF_PREFIX}{attempt_id}/{sequence:03d}"
+    completed = subprocess.run(
+        [
+            command,
+            attempt_id,
+            str(sequence),
+            payload_relpath,
+            input_sha256,
+        ],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+        env=os.environ.copy(),
+        check=False,
+    )
+    if completed.returncode != 0:
+        raise RuntimeError("durable invocation-start marker persistence failed")
+
+    marker_ref = completed.stdout.strip()
+    if marker_ref != expected_ref:
+        raise RuntimeError("durable invocation-start marker returned unexpected ref")
+    return marker_ref
+
+
 def seal_bundle_once(*, bundle_dir: Path, output_dir: Path, attempt_id: str) -> dict[str, Any]:
     manifest = _load_manifest(bundle_dir)
     output_dir.mkdir(parents=True, exist_ok=False)
@@ -120,18 +215,20 @@ def seal_bundle_once(*, bundle_dir: Path, output_dir: Path, attempt_id: str) -> 
         "status": "in_progress",
         "input_manifest_digest": manifest["input_manifest_digest"],
         "candidate_payload_bundle_digest": manifest["candidate_payload_bundle_digest"],
+        "invocations": [],
         "completed_outputs": [],
     }
     attempt_path = output_dir / "attempt.json"
-    attempt_path.write_bytes(_canonical_bytes(attempt))
+    _persist_attempt(attempt_path, attempt)
 
     rows = manifest.get("rows")
     if not isinstance(rows, list):
         raise ValueError("D1 manifest rows missing")
     ordered = sorted(rows, key=lambda row: (str(row.get("run_key")), str(row.get("direction"))))
     commitments: list[dict[str, Any]] = []
+    active_invocation: dict[str, Any] | None = None
     try:
-        for row in ordered:
+        for sequence, row in enumerate(ordered, start=1):
             payload_relpath = row.get("payload_relpath")
             if not isinstance(payload_relpath, str):
                 raise ValueError("D1 row payload_relpath missing")
@@ -139,6 +236,23 @@ def seal_bundle_once(*, bundle_dir: Path, output_dir: Path, attempt_id: str) -> 
             expected_input = row.get("candidate_payload_digest")
             if _sha256(raw) != expected_input:
                 raise ValueError(f"payload digest drift before invocation: {payload_relpath}")
+
+            start_marker_ref = _persist_start_marker(
+                attempt_id=attempt_id,
+                sequence=sequence,
+                payload_relpath=payload_relpath,
+                input_sha256=expected_input,
+            )
+            active_invocation = {
+                "sequence": sequence,
+                "payload_relpath": payload_relpath,
+                "input_sha256": expected_input,
+                "start_marker_ref": start_marker_ref,
+                "status": "started",
+            }
+            attempt["invocations"].append(active_invocation)
+            _persist_attempt(attempt_path, attempt)
+
             output = _invoke_once(raw)
             parsed = json.loads(output)
             if parsed.get("input_sha256") != expected_input:
@@ -154,11 +268,18 @@ def seal_bundle_once(*, bundle_dir: Path, output_dir: Path, attempt_id: str) -> 
                 "output_bytes": len(output),
             }
             commitments.append(item)
+            active_invocation["status"] = "completed"
+            active_invocation["output_relpath"] = output_relpath
+            active_invocation["output_sha256"] = item["output_sha256"]
+            active_invocation["output_bytes"] = item["output_bytes"]
             attempt["completed_outputs"] = list(commitments)
-            attempt_path.write_bytes(_canonical_bytes(attempt))
+            _persist_attempt(attempt_path, attempt)
+            active_invocation = None
     except Exception:
+        if active_invocation is not None and active_invocation.get("status") == "started":
+            active_invocation["status"] = "failed"
         attempt["status"] = "failed"
-        attempt_path.write_bytes(_canonical_bytes(attempt))
+        _persist_attempt(attempt_path, attempt)
         raise
 
     commitment_core = {
@@ -175,7 +296,7 @@ def seal_bundle_once(*, bundle_dir: Path, output_dir: Path, attempt_id: str) -> 
     (output_dir / "output_commitment.json").write_bytes(_canonical_bytes(commitment))
     attempt["status"] = "sealed"
     attempt["output_commitment_digest"] = commitment["commitment_digest"]
-    attempt_path.write_bytes(_canonical_bytes(attempt))
+    _persist_attempt(attempt_path, attempt)
     return commitment
 
 

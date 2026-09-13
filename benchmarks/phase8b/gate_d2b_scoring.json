@@ -1,0 +1,250 @@
+{
+  "schema_version": "1.1",
+  "phase": "8B",
+  "gate": "D",
+  "subgate": "D2b-scoring",
+  "scoring_status": "ready",
+  "source_of_truth_issue": "https://github.com/TensorScholar/proofdiff/issues/18",
+  "base_main_sha": "165937ad4598abe05c8d24c9b53c7b2091af110c",
+  "historical_candidate_observation_state_at_scoring_preregistration": "unobserved",
+  "d2b_unblind_authorized": true,
+  "preflight_data_source": "synthetic_only",
+  "frozen_dependencies": {
+    "corpus": {
+      "path": "benchmarks/phase8b/corpus.json",
+      "git_blob_sha": "8bcaa8577f1c656b16dfd3e2ab51ba119dabce7b"
+    },
+    "gate_b": {
+      "path": "benchmarks/phase8b/gate_b.json",
+      "git_blob_sha": "c05cca3e51a0bb6ef1cf3c44ebf12cf66daedc72"
+    },
+    "gate_d": {
+      "path": "benchmarks/phase8b/gate_d.json",
+      "git_blob_sha": "8f9d9fc460535551c90e8de0ec2d016d00786abf"
+    },
+    "gate_d1": {
+      "path": "benchmarks/phase8b/gate_d1.json",
+      "git_blob_sha": "0c735768286c8e07a6907391cd2bfc033319f5e8"
+    },
+    "d2_preflight": {
+      "path": "benchmarks/phase8b/gate_d2_preflight.json",
+      "git_blob_sha": "9ece629cbd2c2afbd9744056924795faf8878e90"
+    },
+    "candidate": {
+      "path": "benchmarks/phase8b/big_candidate.py",
+      "git_blob_sha": "c4668c5fb3e2e4f299d5d6a3b3adb0accbe68817"
+    },
+    "blind_runner": {
+      "path": "benchmarks/phase8b/d2_blind_runner.py",
+      "git_blob_sha": "6ca737c4fcd7a755e6e1d67b8b483e4e65f50a2b"
+    },
+    "d2a_sealer": {
+      "path": "benchmarks/phase8b/d2a_seal_outputs.py",
+      "git_blob_sha": "c3ab358e697bdd692e5261d9493c7104cff256e1"
+    },
+    "d2a_workflow": {
+      "path": ".github/workflows/phase8b-gate-d2a.yml",
+      "git_blob_sha": "5cb13092ef1b4d026a779a105ff508107296181a"
+    },
+    "harness": {
+      "path": "benchmarks/phase8b/harness.py",
+      "git_blob_sha": "009d76e91dbfb61270f0d273d580eda11fe48f8f"
+    },
+    "methods": {
+      "path": "benchmarks/phase8b/methods.py",
+      "git_blob_sha": "426e79e739af1ec68318dcdb8bfe91be15cb4612"
+    },
+    "static_rules": {
+      "path": "benchmarks/phase8b/static_rules.json",
+      "git_blob_sha": "1929d162912c29f56037c2f01d7aa8303f5194af"
+    },
+    "materialize_gate_d_inputs": {
+      "path": "benchmarks/phase8b/materialize_gate_d_inputs.py",
+      "git_blob_sha": "667ffef668b7525b7c92ea8354ec2d5985e1be44"
+    },
+    "validate_gate_d_inputs": {
+      "path": "benchmarks/phase8b/validate_gate_d_inputs.py",
+      "git_blob_sha": "1fa9d273bacdb5a1a8edd125aa3ce0d8187d1e5c"
+    },
+    "validate_corpus": {
+      "path": "benchmarks/phase8b/validate_corpus.py",
+      "git_blob_sha": "7c868f6d3ad7e567aabd2d9a9c256a372c03e539"
+    },
+    "validate_gate_b": {
+      "path": "benchmarks/phase8b/validate_gate_b.py",
+      "git_blob_sha": "55e3fe0691d144ca2ba5b6a9a4bc7ff0bcbd2a3c"
+    },
+    "validate_gate_d": {
+      "path": "benchmarks/phase8b/validate_gate_d.py",
+      "git_blob_sha": "58358e5e5ca85e6a79896e76df186d82e35e673f"
+    },
+    "validate_gate_d1": {
+      "path": "benchmarks/phase8b/validate_gate_d1.py",
+      "git_blob_sha": "44e3b57c5812b5fd2581871ffdfe760e4c28dc34"
+    },
+    "validate_d2_preflight": {
+      "path": "benchmarks/phase8b/validate_d2_preflight.py",
+      "git_blob_sha": "e22a073896cec4a1fe215170ae1913bee80f99e9"
+    },
+    "validate_d2a_authorization": {
+      "path": "benchmarks/phase8b/validate_d2a_authorization.py",
+      "git_blob_sha": "d8ddecf51330ce49c1160bff39c8d0e68924399b"
+    },
+    "validate_d2a_observation": {
+      "path": "benchmarks/phase8b/validate_d2a_observation.py",
+      "git_blob_sha": "e7ca938eea8e4658cec9f6a764a21b528cb58f30"
+    },
+    "d2b_scorer": {
+      "path": "benchmarks/phase8b/d2b_score.py",
+      "git_blob_sha": "532b0542b78294e41fccf8f0056da348dc7d4210"
+    },
+    "validate_d2b_scoring": {
+      "path": "benchmarks/phase8b/validate_d2b_scoring.py",
+      "git_blob_sha": "26267c0fb82837a47a21d506fa2c10e9903e8daa"
+    },
+    "d2b_workflow": {
+      "path": ".github/workflows/phase8b-gate-d2b.yml",
+      "git_blob_sha": "551623d4a0adfd4e52d62e91475b704a61c12bbc"
+    },
+    "security_acceptance": {
+      "path": "benchmarks/phase8b/security_acceptance.json",
+      "git_blob_sha": "8cbe6c0e94f13a270ee3fcb8b28fd93e1c343440"
+    },
+    "validate_security_acceptance": {
+      "path": "benchmarks/phase8b/validate_security_acceptance.py",
+      "git_blob_sha": "6cb8b8cf16e718f31b25828ff43695e25694fcdf"
+    },
+    "sast_gate": {
+      "path": "scripts/check_sast.py",
+      "git_blob_sha": "7b929513facf595113f7494052eb463fed1dd7d9"
+    }
+  },
+  "pre_observation_registry": {
+    "path": "benchmarks/phase8b/gate_d2a_observation.json",
+    "git_blob_sha_at_preregistration": "e1792c9cb0d32d257309fa046660fa31dedd27ab",
+    "status": "unobserved",
+    "future_mutation": "only_preregistered_state_and_append_only_attempt_metadata_may_change"
+  },
+  "unblind_boundary": {
+    "D2a_output_commitment_required_before_ground_truth_join": true,
+    "D2a_outer_archive_sha_required_before_extraction": true,
+    "full_attempt_history_required_in_result": true,
+    "raw_candidate_output_inspection_before_D2b": false,
+    "candidate_output_replacement": false,
+    "ground_truth_source": "frozen_harness_derive_ground_truth_from_frozen_corpus",
+    "threshold_override": false,
+    "baseline_redesign": false,
+    "durable_invocation_start_markers_required_before_unblind": true,
+    "d2b_preregistration_anchor_required_in_d2a_lock": true,
+    "replacement_security_gate_ready_required_before_unblind": true,
+    "d2_execution_host_ready_required_before_unblind": true
+  },
+  "experimental_units": {
+    "total_case_direction_units": 46,
+    "headline_qualified_historical_units": 40,
+    "control_units": 6,
+    "headline_arm": "qualified_historical",
+    "controls_in_headline": false,
+    "directions": [
+      "forward",
+      "reverse"
+    ],
+    "unit": "case_direction"
+  },
+  "scoring_semantics": {
+    "source": "frozen_gate_b_and_gate_d_only",
+    "case_excess_selection": "cardinality(selected_ids_minus_ground_truth_ids)",
+    "family_excess_selection": "mean_case_excess_within_family_over_headline_case_direction_units",
+    "family_balanced_excess_selection": "mean_of_family_excess_values",
+    "repository_excess_selection": "mean_case_excess_within_repository_over_headline_case_direction_units",
+    "headline_excess_reduction": "if_static_excess_positive_then_1_minus_candidate_over_static_else_zero",
+    "zero_static_excess_policy": "differentiation_cannot_pass_from_headline_reduction",
+    "critical_recall": "selected_ground_truth_occurrences_over_all_ground_truth_occurrences_on_critical_headline_units",
+    "high_critical_recall": "selected_ground_truth_occurrences_over_all_ground_truth_occurrences_on_high_or_critical_headline_units",
+    "false_safe_critical": "omitted_ground_truth_occurrence_on_critical_unit_when_review_is_false",
+    "review_does_not_erase_recall_miss": true,
+    "auditability": "every_skipped_behavior_must_have_all_frozen_required_skip_proof_fields",
+    "selected_proof_quality": "reportable_but_not_a_new_gate"
+  },
+  "strongest_safe_static": {
+    "candidates": [
+      "static_component_v1",
+      "path_rules_v1",
+      "lexical_surface_v1"
+    ],
+    "eligibility": {
+      "false_safe_critical_max": 0,
+      "critical_recall_min": 1.0
+    },
+    "order": [
+      "lowest_family_balanced_excess_selection",
+      "lowest_manual_interventions",
+      "lexicographic_method_id"
+    ],
+    "no_eligible_static": "INVALID_EXPERIMENT"
+  },
+  "maintenance_accounting": {
+    "common_behavior_catalog_cost": "excluded_by_frozen_gate_b",
+    "full_suite": "0",
+    "static_component_v1": "count_all_frozen_component_rule_entries",
+    "path_rules_v1": "count_all_frozen_path_rule_entries",
+    "lexical_surface_v1": "count_component_plus_path_rule_entries_used_by_method",
+    "proofdiff_v0_1_0": "count_path_rule_entries_used_by_external_adapter",
+    "minimal_big_v1": "0_pre_observation_method_specific_manual_mapping_or_calibration_repairs",
+    "human_minutes": "report_only_if_measured_never_imputed"
+  },
+  "decision_semantics": {
+    "order": [
+      "protocol_integrity",
+      "safety_gate",
+      "auditability_gate",
+      "static_pareto_dominance",
+      "differentiation_gate",
+      "maintenance_gate",
+      "commercial_interpretation"
+    ],
+    "protocol_failure": "INVALID_EXPERIMENT",
+    "safety_failure": "KILL_OR_NARROW_BIG",
+    "auditability_failure": "FAIL_AUDITABILITY_GATE",
+    "static_pareto_dominance": "KILL_OR_NARROW_BIG",
+    "static_pareto_dominance_scope": "after_candidate_safety_and_auditability_pass",
+    "static_pareto_dominance_dimensions": [
+      "family_balanced_excess_selection_non_worse",
+      "manual_interventions_non_worse"
+    ],
+    "equal_on_both_pareto_dimensions_counts_as_dominance": true,
+    "differentiation_or_maintenance_failure_without_pareto_dominance": "NO_DIFFERENTIATION_CLAIM",
+    "all_frozen_gates_pass": "THESIS_SURVIVES_PHASE_8B_ONLY"
+  },
+  "novelty_boundary": {
+    "status": "hypothesis_not_product_claim",
+    "not_novel_by_itself": [
+      "impact_graph",
+      "graph_backed_test_or_eval_selection",
+      "fail_closed_graph_uncertainty",
+      "CI_skip_gating",
+      "evidence_chains",
+      "graph_digest_or_provenance",
+      "generic_release_gate"
+    ],
+    "remaining_hypothesis": "behavioral_evidence_obligations_and_auditable_omission_proofs_across_compound_AI_change_surfaces_can_materially_outperform_strong_static_mapping_without_safety_regression",
+    "phase8b_success_scope": "supports_only_this_frozen_corpus_and_does_not_establish_market_novelty_or_product_market_fit"
+  },
+  "next_gate": {
+    "id": "D2a-authorization-state-only",
+    "state": "blocked",
+    "condition": "D2b scorer/workflow and the dedicated D2 host binding must pass exact-head synthetic-only CI, replacement security and Conformance, then merge/mainline verification, before a separate state-only D2a authorization transition."
+  },
+  "execution_environment": {
+    "python_version": "3.13",
+    "runtime_dependency_install": "none",
+    "package_import_mode": "PYTHONPATH_src",
+    "third_party_runtime_dependencies": []
+  },
+  "execution_host_binding": {
+    "validator_path": "benchmarks/phase8b/validate_d2_host_binding.py",
+    "validator_git_blob_sha": "9ba64bc24221caa8ccf4a89bfea47088aefd7585",
+    "sandbox_smoke_path": "scripts/check_d2_sandbox.py",
+    "sandbox_smoke_git_blob_sha": "3e2cf06bb63b622e2492e81970e3b17b7e1fe1e7"
+  }
+}

@@ -9,53 +9,345 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 jobs:
   blind-seal:
-    runs-on: ubuntu-24.04
+    if: github.ref == 'refs/heads/main'
+    runs-on: [proofdiff-d2]
     timeout-minutes: 20
+    env:
+      PYTHONPATH: ${{ github.workspace }}/src
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
           fetch-depth: 1
-      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
-        with:
-          python-version: "3.13"
-          check-latest: false
+      - name: Verify dedicated D2 execution host
+        run: |
+          test "$(uname -s)" = "Darwin"
+          test "$(uname -m)" = "arm64"
+          test "$(python3.13 --version)" = "Python 3.13.15"
+          command -v gh >/dev/null
+          test -x /usr/bin/sandbox-exec
+          python3.13 benchmarks/phase8b/validate_d2_execution_host.py --require-ready
+          python3.13 benchmarks/phase8b/validate_d2_host_binding.py --require-host-ready
+          python3.13 scripts/check_d2_sandbox.py
       - name: Verify frozen pre-observation gates
         run: |
-          python benchmarks/phase8b/validate_gate_d.py --require-freeze-ready
-          python benchmarks/phase8b/validate_gate_d1.py --require-freeze-ready
-          python benchmarks/phase8b/validate_d2_preflight.py --require-ready
-          python benchmarks/phase8b/validate_d2a_authorization.py --require-ready
-      - name: Require explicit one-shot authorization phrase
+          python() { python3.13 "$@"; }
+          python3.13 benchmarks/phase8b/validate_gate_d.py --require-freeze-ready
+          python3.13 benchmarks/phase8b/validate_gate_d1.py --require-freeze-ready
+          python -m benchmarks.phase8b.validate_d2_preflight --require-ready
+          python3.13 benchmarks/phase8b/validate_d2a_authorization.py --require-ready
+          python benchmarks/phase8b/validate_security_acceptance.py --require-ready
+          python -m benchmarks.phase8b.validate_d2b_scoring --require-ready
+          python3.13 benchmarks/phase8b/validate_d2a_observation.py --require-unobserved
+      - name: Require explicit one-shot authorization phrase on main
         env:
           PROVIDED: ${{ inputs.authorization_phrase }}
         run: |
           test "$PROVIDED" = "PHASE8B_D2A_FIRST_OBSERVATION_V1"
+          test "$GITHUB_REF_NAME" = "main"
       - name: Download the exact frozen D1 artifact
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api repos/TensorScholar/proofdiff/actions/artifacts/9946174613/zip > "$RUNNER_TEMP/d1.zip"
-      - name: Blindly execute and seal candidate outputs
+      - name: Verify D1 outer identity before observation lock
         run: |
-          python -m benchmarks.phase8b.d2a_seal_outputs \
+          python3.13 - "$RUNNER_TEMP/d1.zip" "94a95e98e9faf2e8619ea521ac0b606d7303fc36840676cdbe489b0732f08440" <<'PYHASH'
+          import hashlib
+          import sys
+          from pathlib import Path
+
+          path = Path(sys.argv[1])
+          expected = sys.argv[2]
+          observed = hashlib.sha256(path.read_bytes()).hexdigest()
+          if observed != expected:
+              raise SystemExit(
+                  f"D1 outer SHA-256 mismatch: {observed} != {expected}"
+              )
+          print(f"d1_outer_sha256={observed}")
+          PYHASH
+      - name: Prepare isolated sandboxed D2a candidate runtime
+        run: |
+          python3.13 - <<'PYCANDIDATE'
+          import os
+          import shutil
+          import sys
+          from pathlib import Path
+
+          from scripts.check_d2_sandbox import render_profile
+
+          runner_temp = Path(
+              os.path.realpath(os.environ["RUNNER_TEMP"])
+          )
+          workspace = Path(
+              os.path.realpath(os.environ["GITHUB_WORKSPACE"])
+          )
+
+          candidate_root = Path(
+              os.path.realpath(
+                  runner_temp / "d2a-candidate-runtime"
+              )
+          )
+          candidate_temp = Path(
+              os.path.realpath(
+                  runner_temp / "d2a-candidate-temp"
+              )
+          )
+          sandbox_profile = (
+              runner_temp / "d2a-candidate-profile.sb"
+          )
+
+          for target in (
+              candidate_root,
+              candidate_temp,
+          ):
+              if target.exists():
+                  shutil.rmtree(target)
+
+          if sandbox_profile.exists():
+              sandbox_profile.unlink()
+
+          package_root = (
+              candidate_root / "benchmarks" / "phase8b"
+          )
+          package_root.mkdir(parents=True)
+          candidate_temp.mkdir(parents=True)
+
+          sources = {
+              Path(
+                  "benchmarks/phase8b/d2_blind_runner.py"
+              ): package_root / "d2_blind_runner.py",
+              Path(
+                  "benchmarks/phase8b/big_candidate.py"
+              ): package_root / "big_candidate.py",
+          }
+
+          for source, destination in sources.items():
+              shutil.copy2(source, destination)
+
+          expected_files = {
+              "benchmarks/phase8b/d2_blind_runner.py",
+              "benchmarks/phase8b/big_candidate.py",
+          }
+          actual_files = {
+              path.relative_to(candidate_root).as_posix()
+              for path in candidate_root.rglob("*")
+              if path.is_file()
+          }
+
+          if actual_files != expected_files:
+              raise SystemExit(
+                  "candidate runtime file-set drift: "
+                  f"{sorted(actual_files)}"
+              )
+
+          python_executable = Path(
+              os.path.realpath(sys.executable)
+          )
+          python_prefix = Path(
+              os.path.realpath(sys.base_prefix)
+          )
+
+          profile = render_profile(
+              python_executable=python_executable,
+              python_prefix=python_prefix,
+              read_roots=(
+                  candidate_root,
+                  candidate_temp,
+              ),
+              write_root=candidate_temp,
+          )
+
+          # Repository checkout must never become a sandbox read root.
+          if str(workspace) in profile:
+              raise SystemExit(
+                  "repository checkout leaked into candidate profile"
+              )
+
+          sandbox_profile.write_text(
+              profile,
+              encoding="utf-8",
+          )
+
+          with open(
+              os.environ["GITHUB_ENV"],
+              "a",
+              encoding="utf-8",
+          ) as handle:
+              handle.write(
+                  f"D2A_CANDIDATE_ROOT={candidate_root}\n"
+              )
+              handle.write(
+                  f"D2A_CANDIDATE_TEMP={candidate_temp}\n"
+              )
+              handle.write(
+                  f"D2A_SANDBOX_PROFILE={sandbox_profile}\n"
+              )
+
+          print(
+              "candidate_runtime_files="
+              + ",".join(sorted(actual_files))
+          )
+          print(
+              f"candidate_root={candidate_root}"
+          )
+          print(
+              f"candidate_temp={candidate_temp}"
+          )
+          print(
+              f"sandbox_profile={sandbox_profile}"
+          )
+          PYCANDIDATE
+
+      - name: Commit irreversible observation lock from exact execution head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LOCK_PATH: benchmarks/phase8b/d2a_observation_lock.json
+          CANDIDATE_BLOB_SHA: c4668c5fb3e2e4f299d5d6a3b3adb0accbe68817
+          SEALER_BLOB_SHA: c3ab358e697bdd692e5261d9493c7104cff256e1
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test ! -e "$LOCK_PATH"
+          python3.13 - <<'PYLOCK'
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+
+          d2b_blob = subprocess.check_output(
+              ["git", "hash-object", "benchmarks/phase8b/gate_d2b_scoring.json"],
+              text=True,
+          ).strip()
+
+          lock = {
+              "schema_version": "phase8b_d2a_observation_lock_v1",
+              "phase": "8B",
+              "gate": "D",
+              "subgate": "D2a",
+              "lock_semantics": "created_before_first_candidate_invocation_and_never_overwritten",
+              "workflow_run_id": int(os.environ["GITHUB_RUN_ID"]),
+              "run_attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
+              "execution_head_sha": os.environ["GITHUB_SHA"],
+              "attempt_id": (
+                  f"run-{os.environ['GITHUB_RUN_ID']}-"
+                  f"attempt-{os.environ['GITHUB_RUN_ATTEMPT']}"
+              ),
+              "d1_artifact_id": 9946174613,
+              "d1_outer_sha256": "94a95e98e9faf2e8619ea521ac0b606d7303fc36840676cdbe489b0732f08440",
+              "candidate_blob_sha": os.environ["CANDIDATE_BLOB_SHA"],
+              "d2a_sealer_blob_sha": os.environ["SEALER_BLOB_SHA"],
+              "d2b_scoring_preregistration_blob_sha": d2b_blob,
+          }
+          raw = (
+              json.dumps(
+                  lock,
+                  sort_keys=True,
+                  separators=(",", ":"),
+                  ensure_ascii=True,
+              )
+              + "\n"
+          )
+          Path(os.environ["LOCK_PATH"]).write_text(raw, encoding="ascii")
+          PYLOCK
+          git add -- "$LOCK_PATH"
+          test "$(git diff --cached --name-only)" = "$LOCK_PATH"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "phase8b: persist D2a observation lock before candidate invocation"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/TensorScholar/proofdiff.git" HEAD:main
+      - name: Prepare durable invocation-start marker command
+        run: |
+          cat > "$RUNNER_TEMP/persist-d2a-start-marker.sh" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          attempt_id="$1"
+          sequence="$2"
+          payload_relpath="$3"
+          input_sha256="$4"
+
+          test -n "${GH_TOKEN:-}"
+          test -f benchmarks/phase8b/d2a_observation_lock.json
+
+          lock_commit_sha="$(git rev-parse HEAD)"
+          printf -v sequence_padded '%03d' "$sequence"
+
+          tag="phase8b-d2a-start-v1/${attempt_id}/${sequence_padded}"
+          ref="refs/tags/${tag}"
+          git check-ref-format "$ref"
+
+          marker_file="$(mktemp)"
+          trap 'rm -f "$marker_file"' EXIT
+
+          python3.13 - \
+            "$attempt_id" \
+            "$sequence" \
+            "$payload_relpath" \
+            "$input_sha256" \
+            "$GITHUB_SHA" \
+            "$lock_commit_sha" > "$marker_file" <<'PYMARKER'
+          import json
+          import sys
+
+          marker = {
+              "schema_version": "phase8b_d2a_invocation_start_v1",
+              "attempt_id": sys.argv[1],
+              "sequence": int(sys.argv[2]),
+              "payload_relpath": sys.argv[3],
+              "input_sha256": sys.argv[4],
+              "frozen_execution_head_sha": sys.argv[5],
+              "lock_commit_sha": sys.argv[6],
+              "boundary": "durable_marker_persisted_immediately_before_candidate_subprocess",
+          }
+          print(
+              json.dumps(
+                  marker,
+                  sort_keys=True,
+                  separators=(",", ":"),
+                  ensure_ascii=True,
+              )
+          )
+          PYMARKER
+
+          git \
+            -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            tag -a "$tag" "$lock_commit_sha" -F "$marker_file"
+
+          git push \
+            "https://x-access-token:${GH_TOKEN}@github.com/TensorScholar/proofdiff.git" \
+            "$ref:$ref"
+
+          printf '%s\n' "$ref"
+          SH
+          chmod 700 "$RUNNER_TEMP/persist-d2a-start-marker.sh"
+      - name: Blindly execute and seal candidate outputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          D2A_START_MARKER_COMMAND: ${{ runner.temp }}/persist-d2a-start-marker.sh
+        run: |
+          python3.13 -m benchmarks.phase8b.d2a_seal_outputs \
             --artifact-zip "$RUNNER_TEMP/d1.zip" \
             --artifact-sha256 94a95e98e9faf2e8619ea521ac0b606d7303fc36840676cdbe489b0732f08440 \
             --output-dir "$RUNNER_TEMP/d2a-attempt" \
             --attempt-id "run-${GITHUB_RUN_ID}-attempt-${GITHUB_RUN_ATTEMPT}"
       - name: Show sealed commitment only
         run: |
-          python - <<'PY'
+          python3.13 - <<'PY'
           import json
           import os
           from pathlib import Path
 
-          path = Path(os.environ["RUNNER_TEMP"]) / "d2a-attempt" / "output_commitment.json"
+          path = (
+              Path(os.environ["RUNNER_TEMP"])
+              / "d2a-attempt"
+              / "output_commitment.json"
+          )
           value = json.loads(path.read_text())
           print(f"output_count={value['output_count']}")
           print(f"output_bundle_digest={value['output_bundle_digest']}")
@@ -67,7 +359,7 @@ jobs:
         with:
           name: phase8b-d2a-blind-attempt-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/d2a-attempt
-          if-no-files-found: error
+          if-no-files-found: warn
           compression-level: 9
           retention-days: 90
           overwrite: false

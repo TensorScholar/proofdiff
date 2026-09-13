@@ -25,6 +25,21 @@ def _zip(path: Path, members: list[tuple[str, bytes]]) -> str:
     return d2a._sha256_file(path)
 
 
+@pytest.fixture(autouse=True)
+def _synthetic_durable_start_marker(monkeypatch: pytest.MonkeyPatch) -> None:
+    def persist(
+        *,
+        attempt_id: str,
+        sequence: int,
+        payload_relpath: str,
+        input_sha256: str,
+    ) -> str:
+        del payload_relpath, input_sha256
+        return f"refs/tags/phase8b-d2a-start-v1/{attempt_id}/{sequence:03d}"
+
+    monkeypatch.setattr(d2a, "_persist_start_marker", persist)
+
+
 def test_verified_artifact_rejects_wrong_digest_and_path_traversal(tmp_path: Path) -> None:
     archive = tmp_path / "bundle.zip"
     digest = _zip(archive, [("payloads/a.json", b"{}")])
@@ -104,8 +119,106 @@ def test_sealer_invokes_each_payload_once_and_commits_closed_set(
     assert len(commitment["outputs"]) == 2
     assert (output_dir / "output_commitment.json").is_file()
     attempt = json.loads((output_dir / "attempt.json").read_text())
+    assert attempt["schema_version"] == "phase8b_d2a_attempt_v3"
     assert attempt["status"] == "sealed"
+    assert [item["status"] for item in attempt["invocations"]] == ["completed", "completed"]
+    assert [item["sequence"] for item in attempt["invocations"]] == [1, 2]
     assert attempt["output_commitment_digest"] == commitment["commitment_digest"]
+
+
+def test_invocation_start_is_persisted_before_runner_is_called(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    bundle = tmp_path / "bundle"
+    (bundle / "payloads").mkdir(parents=True)
+    raw = _canonical({"value": "a"})
+    name = "payloads/a.forward.json"
+    (bundle / name).write_bytes(raw)
+    manifest = {
+        "input_manifest_digest": "1" * 64,
+        "candidate_payload_bundle_digest": "2" * 64,
+        "rows": [
+            {
+                "run_key": "a",
+                "direction": "forward",
+                "payload_relpath": name,
+                "candidate_payload_digest": _sha(raw),
+            }
+        ],
+    }
+    monkeypatch.setattr(d2a, "_load_manifest", lambda _bundle: manifest)
+    output_dir = tmp_path / "outputs"
+
+    def fail_after_reading_ledger(_raw: bytes) -> bytes:
+        attempt = json.loads((output_dir / "attempt.json").read_text())
+        assert attempt["status"] == "in_progress"
+        assert attempt["invocations"] == [
+            {
+                "sequence": 1,
+                "payload_relpath": name,
+                "input_sha256": _sha(raw),
+                "start_marker_ref": ("refs/tags/phase8b-d2a-start-v1/synthetic-start/001"),
+                "status": "started",
+            }
+        ]
+        raise RuntimeError("synthetic crash after invocation start")
+
+    monkeypatch.setattr(d2a, "_invoke_once", fail_after_reading_ledger)
+    with pytest.raises(RuntimeError, match="synthetic crash after invocation start"):
+        d2a.seal_bundle_once(bundle_dir=bundle, output_dir=output_dir, attempt_id="synthetic-start")
+
+    attempt = json.loads((output_dir / "attempt.json").read_text())
+    assert attempt["status"] == "failed"
+    assert attempt["invocations"][0]["status"] == "failed"
+    assert attempt["completed_outputs"] == []
+
+
+def test_marker_persistence_failure_prevents_candidate_subprocess(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bundle = tmp_path / "bundle"
+    (bundle / "payloads").mkdir(parents=True)
+    raw = _canonical({"value": "a"})
+    name = "payloads/a.forward.json"
+    (bundle / name).write_bytes(raw)
+    manifest = {
+        "input_manifest_digest": "1" * 64,
+        "candidate_payload_bundle_digest": "2" * 64,
+        "rows": [
+            {
+                "run_key": "a",
+                "direction": "forward",
+                "payload_relpath": name,
+                "candidate_payload_digest": _sha(raw),
+            }
+        ],
+    }
+    monkeypatch.setattr(d2a, "_load_manifest", lambda _bundle: manifest)
+
+    def marker_failure(**_kwargs: object) -> str:
+        raise RuntimeError("synthetic durable marker failure")
+
+    candidate_called = False
+
+    def should_not_run(_raw: bytes) -> bytes:
+        nonlocal candidate_called
+        candidate_called = True
+        raise AssertionError("candidate subprocess must not start")
+
+    monkeypatch.setattr(d2a, "_persist_start_marker", marker_failure)
+    monkeypatch.setattr(d2a, "_invoke_once", should_not_run)
+
+    output_dir = tmp_path / "outputs"
+    with pytest.raises(RuntimeError, match="synthetic durable marker failure"):
+        d2a.seal_bundle_once(
+            bundle_dir=bundle,
+            output_dir=output_dir,
+            attempt_id="marker-fail",
+        )
+
+    assert candidate_called is False
+    attempt = json.loads((output_dir / "attempt.json").read_text())
+    assert attempt["status"] == "failed"
+    assert attempt["invocations"] == []
 
 
 def test_partial_failure_is_persisted_and_never_sealed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -146,5 +259,7 @@ def test_partial_failure_is_persisted_and_never_sealed(tmp_path: Path, monkeypat
     attempt = json.loads((output_dir / "attempt.json").read_text())
     assert attempt["status"] == "failed"
     assert len(attempt["completed_outputs"]) == 1
+    assert [item["status"] for item in attempt["invocations"]] == ["completed", "failed"]
+    assert [item["sequence"] for item in attempt["invocations"]] == [1, 2]
     assert not (output_dir / "output_commitment.json").exists()
     assert len(list((output_dir / "outputs").glob("*.json"))) == 1

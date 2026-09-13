@@ -14,18 +14,18 @@ concurrency:
 
 jobs:
   test:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         python: ["3.11", "3.12", "3.13", "3.14"]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64]
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
           python-version: ${{ matrix.python }}
-          cache: pip
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -e '.[dev,yaml]'
       - run: ruff format --check .
@@ -38,6 +38,13 @@ jobs:
       - run: python benchmarks/phase8b/validate_gate_b.py --require-freeze-ready
       - run: python benchmarks/phase8b/validate_gate_d.py --require-freeze-ready
       - run: python benchmarks/phase8b/validate_gate_d1.py --require-freeze-ready
+      - run: python benchmarks/phase8b/validate_security_acceptance.py --require-ready
+      - run: python benchmarks/phase8b/validate_d2_execution_host.py
+      - run: python -m benchmarks.phase8b.validate_d2_preflight --require-ready
+      - run: python benchmarks/phase8b/validate_d2a_authorization.py
+      - run: python benchmarks/phase8b/validate_d2a_observation.py --require-unobserved
+      - run: python -m benchmarks.phase8b.validate_d2b_scoring
+      - run: python benchmarks/phase8b/validate_d2_host_binding.py
       - run: python scripts/check_architecture.py
       - run: python scripts/security_scan.py
       - name: Set canonical build timestamp
@@ -45,12 +52,17 @@ jobs:
       - run: python scripts/check_release.py
 
   security:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     timeout-minutes: 10
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64]
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
           python-version: "3.13"
-      - run: python -m pip install -e . pip-audit
-      - run: pip-audit
+      - run: python -m pip install -e . "bandit==1.9.4" "pip-audit==2.10.1"
+      - run: python scripts/check_sast.py
+      # D2 sandbox smoke is host-bound and is validated by the
+      # dedicated D2 execution-host gate, not setup-python CI.
+      - run: python scripts/security_scan.py
+      - run: python -m pip_audit

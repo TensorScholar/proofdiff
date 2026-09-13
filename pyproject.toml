@@ -31,7 +31,7 @@ yaml = ["PyYAML>=6.0"]
 dev = [
   "pytest>=8",
   "coverage>=7",
-  "ruff>=0.9",
+  "ruff==0.16.7",
   "mypy>=1.14",
   "build>=1.2",
   "twine>=6",
