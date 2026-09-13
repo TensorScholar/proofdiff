@@ -1,7 +1,7 @@
 {
   "schema_version": "phase8b_d2_execution_host_v1",
   "phase": "8B",
-  "status": "draft",
+  "status": "ready",
   "historical_candidate_observation_state": "unobserved",
   "d2_execution_authorized": false,
   "target_runner_contract": {
@@ -30,11 +30,11 @@
     "isolation_claim": "sandbox_profile_capability_boundary_not_vm_isolation"
   },
   "verification": {
-    "dedicated_runner_registration": "operator_reported_registered",
-    "sandbox_smoke": "pending",
+    "dedicated_runner_registration": "verified",
+    "sandbox_smoke": "passed",
     "d2_workflow_migration": "passed",
     "frozen_blob_rebind": "passed",
-    "exact_head_ci": "pending"
+    "exact_head_ci": "passed"
   },
   "next_gate": {
     "state": "blocked",
