@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import os
 import platform
-import socket
 import subprocess
 import sys
 import tempfile
@@ -31,6 +30,9 @@ def render_profile(
 (allow process*)
 (allow sysctl-read)
 (allow mach-lookup)
+
+(allow file-read-data
+    (literal "/"))
 
 (allow file-read*
     (subpath "/System")
@@ -121,9 +123,9 @@ def run_smoke() -> None:
         tempfile.TemporaryDirectory(prefix="proofdiff-d2-write-") as write_temp,
         tempfile.TemporaryDirectory(prefix="proofdiff-d2-denied-") as denied_temp,
     ):
-        runtime_root = Path(runtime_temp)
-        write_root = Path(write_temp)
-        denied_root = Path(denied_temp)
+        runtime_root = Path(os.path.realpath(runtime_temp))
+        write_root = Path(os.path.realpath(write_temp))
+        denied_root = Path(os.path.realpath(denied_temp))
         home = write_root / "home"
         home.mkdir()
 

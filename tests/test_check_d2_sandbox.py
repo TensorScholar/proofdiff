@@ -15,6 +15,8 @@ def test_profile_denies_network_and_separates_read_write_scope() -> None:
 
     assert "(deny default)" in profile
     assert "(deny network*)" in profile
+    assert '(allow file-read-data\n    (literal "/"))' in profile
+    assert '(subpath "/")' not in profile
     assert '(subpath "/candidate-runtime")' in profile
     assert '(subpath "/candidate-temp")' in profile
     assert '(subpath "/runtime")' in profile

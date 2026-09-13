@@ -101,6 +101,7 @@ def run_bandit(policy: dict[str, Any]) -> list[dict[str, Any]]:
         sys.executable,
         "-m",
         "bandit",
+        "-q",
         "-r",
         *[str(item) for item in bandit["roots"]],
         "--severity-level",

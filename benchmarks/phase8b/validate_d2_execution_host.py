@@ -95,7 +95,10 @@ def validate_record(record: dict[str, Any]) -> list[str]:
     else:
         expect(next_gate.get("state") == "blocked", "execution-host record must not independently open D2")
         condition = next_gate.get("condition")
-        expect(isinstance(condition, str) and "does not itself authorize D2a or D2b" in condition, "next gate scope drifted")
+        expect(
+            isinstance(condition, str) and "does not itself authorize D2a or D2b" in condition,
+            "next gate scope drifted",
+        )
 
     return findings
 

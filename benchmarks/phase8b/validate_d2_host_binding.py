@@ -6,8 +6,13 @@ import json
 from pathlib import Path
 from typing import Any
 
-from benchmarks.phase8b.validate_d2_execution_host import RECORD_PATH as HOST_PATH
-from benchmarks.phase8b.validate_d2_execution_host import validate_record as validate_host
+if __package__:
+    from .validate_d2_execution_host import RECORD_PATH as HOST_PATH
+    from .validate_d2_execution_host import validate_record as validate_host
+else:
+    from validate_d2_execution_host import RECORD_PATH as HOST_PATH
+    from validate_d2_execution_host import validate_record as validate_host
+
 
 ROOT = Path(__file__).resolve().parents[2]
 PHASE = ROOT / "benchmarks" / "phase8b"
@@ -49,7 +54,9 @@ def validate_binding(*, require_host_ready: bool = False) -> list[str]:
     findings.extend(f"host: {item}" for item in validate_host(host))
 
     expect(observation.get("observation_status") == "unobserved", "host migration must remain pre-observation")
-    expect(observation.get("historical_candidate_invocation_count") == 0, "host migration must keep invocation count zero")
+    expect(
+        observation.get("historical_candidate_invocation_count") == 0, "host migration must keep invocation count zero"
+    )
     expect(auth.get("d2_execution_authorized") is False, "host migration must not authorize D2a")
     expect(scoring.get("d2b_unblind_authorized") is False, "host migration must not authorize D2b")
 
