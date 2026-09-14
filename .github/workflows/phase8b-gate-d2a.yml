@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       authorization_phrase:
-        description: "Exact frozen authorization phrase"
+        description: "Exact validated authorization phrase"
         required: true
         type: string
 
@@ -16,7 +16,7 @@ jobs:
   blind-seal:
     if: github.ref == 'refs/heads/main'
     runs-on: [proofdiff-d2]
-    timeout-minutes: 20
+    timeout-minutes: 70
     env:
       PYTHONPATH: ${{ github.workspace }}/src
     steps:
@@ -44,17 +44,137 @@ jobs:
           python benchmarks/phase8b/validate_security_acceptance.py --require-ready
           python -m benchmarks.phase8b.validate_d2b_scoring --require-ready
           python3.13 benchmarks/phase8b/validate_d2a_observation.py --require-unobserved
-      - name: Require explicit one-shot authorization phrase on main
+      - name: Require validated operational authorization on main
         env:
           PROVIDED: ${{ inputs.authorization_phrase }}
         run: |
-          test "$PROVIDED" = "PHASE8B_D2A_FIRST_OBSERVATION_V1"
-          test "$GITHUB_REF_NAME" = "main"
-      - name: Download the exact frozen D1 artifact
+          python3.13 - "$PROVIDED" "$GITHUB_REF_NAME" <<'PYAUTH'
+          import json
+          import sys
+          from pathlib import Path
+
+          record = json.loads(
+              Path("benchmarks/phase8b/gate_d2a_authorization.json").read_text(
+                  encoding="utf-8"
+              )
+          )
+          expected = record["execution_contract"]["authorization_phrase"]
+          if sys.argv[1] != expected:
+              raise SystemExit("D2a authorization phrase mismatch")
+          if sys.argv[2] != "main":
+              raise SystemExit("D2a execution must run on main")
+          PYAUTH
+      - name: Download and verify the exact frozen D1 artifact
         env:
           GH_TOKEN: ${{ github.token }}
+          D2A_D1_ARTIFACT_ID: "9946174613"
+          D2A_D1_EXPECTED_SHA256: "94a95e98e9faf2e8619ea521ac0b606d7303fc36840676cdbe489b0732f08440"
+          D2A_D1_MAX_ATTEMPTS: "3"
+          D2A_D1_ATTEMPT_TIMEOUT_SECONDS: "1200"
+          D2A_D1_BACKOFF_SECONDS: "5,15"
         run: |
-          gh api repos/TensorScholar/proofdiff/actions/artifacts/9946174613/zip > "$RUNNER_TEMP/d1.zip"
+          python3.13 - <<'PYTRANSPORT'
+          import hashlib
+          import os
+          import subprocess
+          import sys
+          import time
+          import uuid
+          from pathlib import Path
+
+          runner_temp = Path(os.environ["RUNNER_TEMP"])
+          artifact_id = os.environ["D2A_D1_ARTIFACT_ID"]
+          expected_sha256 = os.environ["D2A_D1_EXPECTED_SHA256"]
+          max_attempts = int(os.environ["D2A_D1_MAX_ATTEMPTS"])
+          timeout_seconds = int(os.environ["D2A_D1_ATTEMPT_TIMEOUT_SECONDS"])
+          backoffs = [
+              int(value)
+              for value in os.environ["D2A_D1_BACKOFF_SECONDS"].split(",")
+              if value
+          ]
+
+          if max_attempts != 3:
+              raise SystemExit("D2a transport attempt bound drifted")
+          if timeout_seconds != 1200:
+              raise SystemExit("D2a transport timeout drifted")
+          if backoffs != [5, 15]:
+              raise SystemExit("D2a transport backoff drifted")
+
+          final_path = runner_temp / "d1.zip"
+          final_path.unlink(missing_ok=True)
+          for stale in runner_temp.glob("d1.zip.part.*"):
+              stale.unlink(missing_ok=True)
+
+          endpoint = (
+              "repos/TensorScholar/proofdiff/actions/artifacts/"
+              f"{artifact_id}/zip"
+          )
+
+          for attempt in range(1, max_attempts + 1):
+              partial = runner_temp / (
+                  f"d1.zip.part.{attempt}.{uuid.uuid4().hex}"
+              )
+              print(f"d1_transport_attempt={attempt}/{max_attempts}")
+              try:
+                  with partial.open("wb") as handle:
+                      completed = subprocess.run(
+                          ["gh", "api", endpoint],
+                          stdout=handle,
+                          stderr=subprocess.PIPE,
+                          timeout=timeout_seconds,
+                          check=False,
+                      )
+              except subprocess.TimeoutExpired:
+                  partial.unlink(missing_ok=True)
+                  print(
+                      f"d1_transport_attempt_result=timeout attempt={attempt}",
+                      file=sys.stderr,
+                  )
+              else:
+                  if completed.returncode == 0:
+                      observed = hashlib.sha256(partial.read_bytes()).hexdigest()
+                      if observed != expected_sha256:
+                          partial.unlink(missing_ok=True)
+                          print(
+                              "PRE_OBSERVATION_D1_INTEGRITY_FAILURE",
+                              file=sys.stderr,
+                          )
+                          raise SystemExit(
+                              "D1 outer SHA-256 mismatch before observation lock"
+                          )
+                      partial.replace(final_path)
+                      for stale in runner_temp.glob("d1.zip.part.*"):
+                          stale.unlink(missing_ok=True)
+                      print(f"d1_outer_sha256={observed}")
+                      print(f"d1_transport_attempts_used={attempt}")
+                      break
+
+                  partial.unlink(missing_ok=True)
+                  print(
+                      (
+                          "d1_transport_attempt_result=nonzero "
+                          f"attempt={attempt} exit_code={completed.returncode}"
+                      ),
+                      file=sys.stderr,
+                  )
+
+              if attempt < max_attempts:
+                  delay = backoffs[attempt - 1]
+                  print(f"d1_transport_backoff_seconds={delay}")
+                  time.sleep(delay)
+          else:
+              final_path.unlink(missing_ok=True)
+              for stale in runner_temp.glob("d1.zip.part.*"):
+                  stale.unlink(missing_ok=True)
+              print(
+                  "PRE_OBSERVATION_INFRASTRUCTURE_TRANSPORT_FAILURE",
+                  file=sys.stderr,
+              )
+              raise SystemExit("D1 transport exhausted bounded attempts")
+
+          if not final_path.is_file():
+              raise SystemExit("verified D1 archive was not promoted")
+          PYTRANSPORT
       - name: Verify D1 outer identity before observation lock
         run: |
           python3.13 - "$RUNNER_TEMP/d1.zip" "94a95e98e9faf2e8619ea521ac0b606d7303fc36840676cdbe489b0732f08440" <<'PYHASH'
