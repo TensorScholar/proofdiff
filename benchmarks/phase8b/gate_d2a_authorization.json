@@ -3,11 +3,11 @@
   "phase": "8B",
   "gate": "D",
   "subgate": "D2a-authorization",
-  "authorization_status": "ready",
+  "authorization_status": "draft",
   "source_of_truth_issue": "https://github.com/TensorScholar/proofdiff/issues/18",
   "base_main_sha": "93e46ae36fd377a8b694afa8981e33382bebd19b",
   "historical_candidate_observation_state": "unobserved",
-  "d2_execution_authorized": true,
+  "d2_execution_authorized": false,
   "frozen_dependencies": {
     "gate_d1": {
       "path": "benchmarks/phase8b/gate_d1.json",
@@ -34,7 +34,7 @@
     },
     "d2a_workflow": {
       "path": ".github/workflows/phase8b-gate-d2a.yml",
-      "git_blob_sha": "5cb13092ef1b4d026a779a105ff508107296181a"
+      "git_blob_sha": "35e511647b200c9814b0ba87011065372f91ea46"
     },
     "security_acceptance": {
       "path": "benchmarks/phase8b/security_acceptance.json",
@@ -60,7 +60,7 @@
   },
   "execution_contract": {
     "trigger": "workflow_dispatch_only",
-    "authorization_phrase": "PHASE8B_D2A_FIRST_OBSERVATION_V1",
+    "authorization_phrase": "NOT_AUTHORIZED",
     "candidate_invocations_per_payload_per_attempt": 1,
     "input_rematerialization_forbidden": true,
     "outer_artifact_digest_verification_required": true,
