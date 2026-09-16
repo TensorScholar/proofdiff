@@ -9,9 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from benchmarks.phase8b import validate_d2a_authorization as auth
-
 
 WORKFLOW_PATH = auth.ROOT / ".github" / "workflows" / "phase8b-gate-d2a.yml"
 OBSERVATION_PATH = auth.PHASE / "gate_d2a_observation.json"
@@ -213,7 +211,7 @@ def test_transport_retries_are_bounded_fresh_restart_from_zero_and_cleanup(
     def fake_run(args: list[str], *, stdout: object, stderr: object, timeout: int, check: bool) -> object:
         del stderr, check
         outcome = next(outcomes)
-        calls.append((args, str(getattr(stdout, "name")), timeout))
+        calls.append((args, str(stdout.name), timeout))
         if outcome == "fail":
             stdout.write(b"partial-one")
             return SimpleNamespace(returncode=1)
