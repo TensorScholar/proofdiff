@@ -334,9 +334,9 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
     )
     _expect(
         findings,
-        "D2A_D1_MAX_ATTEMPTS: \"3\"" in workflow
-        and "D2A_D1_ATTEMPT_TIMEOUT_SECONDS: \"1200\"" in workflow
-        and "D2A_D1_BACKOFF_SECONDS: \"5,15\"" in workflow
+        'D2A_D1_MAX_ATTEMPTS: "3"' in workflow
+        and 'D2A_D1_ATTEMPT_TIMEOUT_SECONDS: "1200"' in workflow
+        and 'D2A_D1_BACKOFF_SECONDS: "5,15"' in workflow
         and "d1.zip.part." in workflow
         and "timeout=timeout_seconds" in workflow
         and "partial.unlink(missing_ok=True)" in workflow
@@ -346,8 +346,7 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
     )
     _expect(
         findings,
-        workflow.count('["gh", "api", endpoint]') == 1
-        and "for attempt in range(1, max_attempts + 1):" in workflow,
+        workflow.count('["gh", "api", endpoint]') == 1 and "for attempt in range(1, max_attempts + 1):" in workflow,
         "each D1 transport attempt must issue the canonical API request through the bounded loop",
     )
     _expect(

@@ -88,7 +88,7 @@
     },
     "validate_d2a_authorization": {
       "path": "benchmarks/phase8b/validate_d2a_authorization.py",
-      "git_blob_sha": "87ac5891205ba05102a7bde7939bcfda77fb5d40"
+      "git_blob_sha": "c0f1998dbf1bcfbcf51aac17f7e7e9c78d778f44"
     },
     "validate_d2a_observation": {
       "path": "benchmarks/phase8b/validate_d2a_observation.py",

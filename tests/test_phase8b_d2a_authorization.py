@@ -60,7 +60,10 @@ def test_draft_cannot_authorize_execution() -> None:
 
     record = copy.deepcopy(_record())
     record["execution_contract"]["authorization_phrase"] = SYNTHETIC_READY_IDENTIFIER
-    assert any("draft authorization phrase must be NOT_AUTHORIZED" in finding for finding in auth.validate_authorization(record))
+    assert any(
+        "draft authorization phrase must be NOT_AUTHORIZED" in finding
+        for finding in auth.validate_authorization(record)
+    )
 
 
 def test_ready_must_explicitly_authorize_d2a() -> None:
@@ -226,8 +229,7 @@ def test_transport_retries_are_bounded_fresh_restart_from_zero_and_cleanup(
 
     assert len(calls) == 3
     assert all(
-        args == ["gh", "api", "repos/TensorScholar/proofdiff/actions/artifacts/9946174613/zip"]
-        for args, _, _ in calls
+        args == ["gh", "api", "repos/TensorScholar/proofdiff/actions/artifacts/9946174613/zip"] for args, _, _ in calls
     )
     assert all(timeout == 1200 for _, _, timeout in calls)
     partial_names = [name for _, name, _ in calls]
