@@ -4,6 +4,7 @@ import argparse
 import ast
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,11 @@ PHASE = ROOT / "benchmarks" / "phase8b"
 AUTH_PATH = PHASE / "gate_d2a_authorization.json"
 D1_PATH = PHASE / "gate_d1.json"
 PREFLIGHT_PATH = PHASE / "gate_d2_preflight.json"
+DRAFT_AUTHORIZATION_SENTINEL = "NOT_AUTHORIZED"
+AUTHORIZATION_IDENTIFIER_RE = re.compile(r"^PHASE8B_D2A_[A-Z0-9_]+_V[1-9][0-9]*$")
+CONSUMED_AUTHORIZATION_IDENTIFIERS = {
+    "PHASE8B_D2A_FIRST_OBSERVATION_V1",
+}
 
 
 def _load_json(path: Path) -> dict[str, Any]:
@@ -175,11 +181,22 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
             contract.get("trigger") == "workflow_dispatch_only",
             "D2a trigger must remain manual-only",
         )
-        _expect(
-            findings,
-            contract.get("authorization_phrase") == "PHASE8B_D2A_FIRST_OBSERVATION_V1",
-            "D2a authorization phrase drifted",
-        )
+        phrase = contract.get("authorization_phrase")
+        if status == "draft":
+            _expect(
+                findings,
+                phrase == DRAFT_AUTHORIZATION_SENTINEL,
+                "draft authorization phrase must be NOT_AUTHORIZED",
+            )
+        elif status == "ready":
+            _expect(
+                findings,
+                isinstance(phrase, str)
+                and bool(AUTHORIZATION_IDENTIFIER_RE.fullmatch(phrase))
+                and phrase != DRAFT_AUTHORIZATION_SENTINEL
+                and phrase not in CONSUMED_AUTHORIZATION_IDENTIFIERS,
+                "ready authorization phrase must be a fresh valid non-consumed identifier",
+            )
         _expect(
             findings,
             contract.get("candidate_invocations_per_payload_per_attempt") == 1,
@@ -305,8 +322,50 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
     )
     _expect(
         findings,
-        str(contract.get("authorization_phrase")) in workflow,
-        "D2a workflow must require frozen phrase",
+        "benchmarks/phase8b/gate_d2a_authorization.json" in workflow
+        and 'record["execution_contract"]["authorization_phrase"]' in workflow
+        and "D2a authorization phrase mismatch" in workflow,
+        "D2a workflow must read the operational authorization phrase from the validated record",
+    )
+    _expect(
+        findings,
+        not any(identifier in workflow for identifier in CONSUMED_AUTHORIZATION_IDENTIFIERS),
+        "D2a workflow must not hard-code a consumed authorization identifier",
+    )
+    _expect(
+        findings,
+        'D2A_D1_MAX_ATTEMPTS: "3"' in workflow
+        and 'D2A_D1_ATTEMPT_TIMEOUT_SECONDS: "1200"' in workflow
+        and 'D2A_D1_BACKOFF_SECONDS: "5,15"' in workflow
+        and "d1.zip.part." in workflow
+        and "timeout=timeout_seconds" in workflow
+        and "partial.unlink(missing_ok=True)" in workflow
+        and "partial.replace(final_path)" in workflow
+        and "PRE_OBSERVATION_INFRASTRUCTURE_TRANSPORT_FAILURE" in workflow,
+        "D2a workflow must implement bounded verified restart-from-zero D1 transport",
+    )
+    _expect(
+        findings,
+        workflow.count('["gh", "api", endpoint]') == 1 and "for attempt in range(1, max_attempts + 1):" in workflow,
+        "each D1 transport attempt must issue the canonical API request through the bounded loop",
+    )
+    _expect(
+        findings,
+        "PRE_OBSERVATION_D1_INTEGRITY_FAILURE" in workflow,
+        "D1 digest mismatch must fail closed before observation",
+    )
+    _expect(
+        findings,
+        "Verify D1 outer identity before observation lock" in workflow,
+        "D2a workflow must retain independent D1 outer verification",
+    )
+    _expect(
+        findings,
+        workflow.index("Download and verify the exact frozen D1 artifact")
+        < workflow.index("Verify D1 outer identity before observation lock")
+        < workflow.index("Prepare isolated sandboxed D2a candidate runtime")
+        < workflow.index("Commit irreversible observation lock from exact execution head"),
+        "D2a pre-observation ordering drifted",
     )
     _expect(
         findings,
@@ -348,7 +407,11 @@ def validate_authorization(record: dict[str, Any]) -> list[str]:
         "--method" not in workflow and "branch=main" not in workflow,
         "D2a workflow must not use latest-main Contents API lock semantics",
     )
-    _expect(findings, 'test "$GITHUB_REF_NAME" = "main"' in workflow, "D2a workflow must run only on main")
+    _expect(
+        findings,
+        'if sys.argv[2] != "main":' in workflow,
+        "D2a workflow must run only on main",
+    )
     _expect(
         findings,
         "D2A_START_MARKER_COMMAND" in workflow,

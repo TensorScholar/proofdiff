@@ -44,7 +44,7 @@
     },
     "d2a_workflow": {
       "path": ".github/workflows/phase8b-gate-d2a.yml",
-      "git_blob_sha": "5cb13092ef1b4d026a779a105ff508107296181a"
+      "git_blob_sha": "35e511647b200c9814b0ba87011065372f91ea46"
     },
     "harness": {
       "path": "benchmarks/phase8b/harness.py",
@@ -88,7 +88,7 @@
     },
     "validate_d2a_authorization": {
       "path": "benchmarks/phase8b/validate_d2a_authorization.py",
-      "git_blob_sha": "d8ddecf51330ce49c1160bff39c8d0e68924399b"
+      "git_blob_sha": "c0f1998dbf1bcfbcf51aac17f7e7e9c78d778f44"
     },
     "validate_d2a_observation": {
       "path": "benchmarks/phase8b/validate_d2a_observation.py",
@@ -121,7 +121,7 @@
   },
   "pre_observation_registry": {
     "path": "benchmarks/phase8b/gate_d2a_observation.json",
-    "git_blob_sha_at_preregistration": "e1792c9cb0d32d257309fa046660fa31dedd27ab",
+    "git_blob_sha_at_preregistration": "3ce980c5e03fe981f6acd0785639e88746f687dc",
     "status": "unobserved",
     "future_mutation": "only_preregistered_state_and_append_only_attempt_metadata_may_change"
   },
