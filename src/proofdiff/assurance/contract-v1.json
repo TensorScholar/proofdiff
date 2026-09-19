@@ -1,0 +1,269 @@
+{
+  "schema_version": "proofdiff.assurance.contract.v1",
+  "contract_id": "proofdiff.assurance.contract.v1",
+  "execution_states": [
+    "not_started",
+    "completed",
+    "infrastructure_error",
+    "timeout"
+  ],
+  "assurance_states": [
+    "VALID",
+    "INVALID",
+    "UNVERIFIABLE"
+  ],
+  "outcome_states": [
+    "PASS",
+    "REVIEW",
+    "BLOCK"
+  ],
+  "identity_definitions": {
+    "repository": {
+      "type": "repository",
+      "canonical_encoding": "repository_slug",
+      "requirement": "CONDITIONAL",
+      "condition": "required when a claim is bound to a source repository",
+      "binding_semantics": "identifies the repository namespace only; it does not prove executed bytes",
+      "established_by": ["declared subject metadata", "independent source evidence when available"],
+      "on_missing": "UNVERIFIABLE",
+      "on_mismatch": "INVALID"
+    },
+    "source_revision": {
+      "type": "git_commit",
+      "canonical_encoding": "git_oid",
+      "requirement": "CONDITIONAL",
+      "condition": "required when source revision identity is part of the claim",
+      "binding_semantics": "binds a claim to an immutable Git object identifier",
+      "established_by": ["Git object identity", "evidence binding"],
+      "on_missing": "UNVERIFIABLE",
+      "on_mismatch": "INVALID"
+    },
+    "source_tree": {
+      "type": "git_tree",
+      "canonical_encoding": "git_oid",
+      "requirement": "OPTIONAL",
+      "condition": "used when a tree identity is available and relevant",
+      "binding_semantics": "binds repository content to a Git tree object without asserting runtime equivalence",
+      "established_by": ["Git tree identity"],
+      "on_missing": "NOT_APPLICABLE",
+      "on_mismatch": "INVALID"
+    },
+    "candidate": {
+      "type": "candidate_artifact",
+      "canonical_encoding": "git_oid",
+      "requirement": "CONDITIONAL",
+      "condition": "required for candidate-specific execution or benchmark claims",
+      "binding_semantics": "binds the candidate implementation bytes represented by the declared Git object",
+      "established_by": ["candidate artifact identity", "content binding evidence"],
+      "on_missing": "UNVERIFIABLE",
+      "on_mismatch": "INVALID"
+    },
+    "workflow": {
+      "type": "workflow_definition",
+      "canonical_encoding": "git_oid",
+      "requirement": "CONDITIONAL",
+      "condition": "required when workflow execution is part of the assurance claim",
+      "binding_semantics": "binds the workflow definition, not the runner host itself",
+      "established_by": ["workflow blob identity"],
+      "on_missing": "UNVERIFIABLE",
+      "on_mismatch": "INVALID"
+    },
+    "evaluator": {
+      "type": "evaluator",
+      "canonical_encoding": "git_oid",
+      "requirement": "CONDITIONAL",
+      "condition": "required when evaluator behavior contributes to a result",
+      "binding_semantics": "binds evaluator implementation identity independently of the product outcome",
+      "established_by": ["evaluator artifact identity"],
+      "on_missing": "UNVERIFIABLE",
+      "on_mismatch": "INVALID"
+    },
+    "scorer": {
+      "type": "scorer",
+      "canonical_encoding": "git_oid",
+      "requirement": "CONDITIONAL",
+      "condition": "required when scoring contributes to a benchmark result",
+      "binding_semantics": "binds scorer implementation identity; it does not itself prove correct execution",
+      "established_by": ["scorer artifact identity"],
+      "on_missing": "UNVERIFIABLE",
+      "on_mismatch": "INVALID"
+    },
+    "verifier": {
+      "type": "independent_verifier",
+      "canonical_encoding": "version",
+      "requirement": "REQUIRED",
+      "binding_semantics": "identifies the verifier implementation/version that produced a verifier result",
+      "established_by": ["verifier result"],
+      "on_missing": "INVALID",
+      "on_mismatch": "INVALID"
+    },
+    "execution_attempt": {
+      "type": "execution_attempt",
+      "canonical_encoding": "opaque_id",
+      "requirement": "CONDITIONAL",
+      "condition": "required when execution state is not not_started",
+      "binding_semantics": "distinguishes execution attempts and supports cross-run substitution detection",
+      "established_by": ["execution evidence"],
+      "on_missing": "UNVERIFIABLE",
+      "on_mismatch": "INVALID"
+    },
+    "environment_contract": {
+      "type": "environment_contract",
+      "canonical_encoding": "sha256",
+      "requirement": "CONDITIONAL",
+      "condition": "required when environment equivalence is part of the claim",
+      "binding_semantics": "binds normalized integrity-relevant environment expectations, not a hash-everything host fingerprint",
+      "established_by": ["canonical environment contract digest"],
+      "on_missing": "UNVERIFIABLE",
+      "on_mismatch": "INVALID"
+    },
+    "evidence_bundle": {
+      "type": "evidence_bundle",
+      "canonical_encoding": "sha256",
+      "requirement": "REQUIRED",
+      "binding_semantics": "binds the verifier input bundle bytes/inventory",
+      "established_by": ["independent verifier digest recomputation"],
+      "on_missing": "INVALID",
+      "on_mismatch": "INVALID"
+    },
+    "protocol_contract": {
+      "type": "assurance_contract",
+      "canonical_encoding": "contract_id",
+      "requirement": "REQUIRED",
+      "binding_semantics": "binds verification semantics to this versioned assurance contract",
+      "established_by": ["contract identifier", "canonical contract digest where recorded"],
+      "on_missing": "INVALID",
+      "on_mismatch": "INVALID"
+    }
+  },
+  "evidence_classes": {
+    "ESSENTIAL": {
+      "missing": "UNVERIFIABLE",
+      "tampered": "INVALID"
+    },
+    "OPTIONAL": {
+      "missing": "NO_EFFECT",
+      "tampered": "INVALID_IF_PRESENT"
+    },
+    "DERIVED": {
+      "missing": "UNVERIFIABLE_IF_CLAIM_REQUIRES",
+      "tampered": "INVALID"
+    },
+    "EXTERNAL_RECEIPT": {
+      "missing": "UNVERIFIABLE_IF_CLAIM_REQUIRES",
+      "tampered": "INVALID"
+    }
+  },
+  "environment_equivalence": {
+    "fields": {
+      "platform": {
+        "classification": "REQUIRED_EQUAL",
+        "equivalence": "exact"
+      },
+      "architecture": {
+        "classification": "REQUIRED_EQUAL",
+        "equivalence": "exact"
+      },
+      "python_runtime": {
+        "classification": "ALLOWED_EQUIVALENT",
+        "equivalence": "same_major_minor"
+      },
+      "dependencies": {
+        "classification": "REQUIRED_EQUAL",
+        "equivalence": "exact"
+      },
+      "runner_class": {
+        "classification": "REQUIRED_EQUAL",
+        "equivalence": "exact"
+      },
+      "sandbox_policy": {
+        "classification": "REQUIRED_EQUAL",
+        "equivalence": "exact"
+      },
+      "critical_environment": {
+        "classification": "REQUIRED_EQUAL",
+        "equivalence": "exact"
+      },
+      "hostname": {
+        "classification": "INFORMATIONAL",
+        "equivalence": "informational"
+      },
+      "timestamp": {
+        "classification": "INFORMATIONAL",
+        "equivalence": "informational"
+      },
+      "temporary_directory": {
+        "classification": "INFORMATIONAL",
+        "equivalence": "informational"
+      }
+    }
+  },
+  "lifecycle": {
+    "states": [
+      "prepared",
+      "executed",
+      "observed",
+      "sealed",
+      "verified",
+      "quarantined",
+      "released"
+    ],
+    "transitions": [
+      {"from": "prepared", "to": "executed"},
+      {"from": "prepared", "to": "observed"},
+      {"from": "prepared", "to": "quarantined"},
+      {"from": "executed", "to": "observed"},
+      {"from": "executed", "to": "sealed"},
+      {"from": "executed", "to": "quarantined"},
+      {"from": "observed", "to": "sealed"},
+      {"from": "observed", "to": "quarantined"},
+      {"from": "sealed", "to": "verified"},
+      {"from": "sealed", "to": "quarantined"},
+      {"from": "verified", "to": "released"},
+      {"from": "verified", "to": "quarantined"}
+    ],
+    "monotonic_states": [
+      "prepared",
+      "executed",
+      "observed",
+      "sealed",
+      "verified",
+      "quarantined",
+      "released"
+    ],
+    "terminal_states": [
+      "quarantined",
+      "released"
+    ]
+  },
+  "quarantine": {
+    "VALID": {
+      "quarantine_required": false,
+      "normal_consumption_eligible": true,
+      "unsupported_path_requires_explicit_handling": false
+    },
+    "INVALID": {
+      "quarantine_required": true,
+      "normal_consumption_eligible": false,
+      "unsupported_path_requires_explicit_handling": false
+    },
+    "UNVERIFIABLE": {
+      "quarantine_required": true,
+      "normal_consumption_eligible": false,
+      "unsupported_path_requires_explicit_handling": true
+    }
+  },
+  "verifier_result": {
+    "schema_version": "proofdiff.assurance.verifier-result.v1",
+    "numeric_trust_score": false
+  },
+  "trust_boundaries": [
+    "product or benchmark outcome is independent from execution state and assurance status",
+    "a completed execution may be VALID while its outcome is BLOCK",
+    "checksums establish integrity relative to supplied data but do not establish producer authenticity",
+    "Git object identifiers bind declared Git objects but do not prove which bytes a host actually executed",
+    "environment equivalence is policy-based and intentionally excludes incidental host properties",
+    "external receipt semantics are defined as evidence classification only; P9-01 does not implement attestation",
+    "quarantine semantics are defined only; P9-01 does not enforce release or pilot consumption"
+  ]
+}

@@ -43,9 +43,14 @@
   unsigned bundle afterward;
 - checksum verification provides integrity only after a trusted copy of the checksum manifest is
   obtained;
+- an identity declaration without independently bound bytes can be internally consistent but still
+  insufficient to establish an execution claim;
+- an environment that matches incidental host properties is not necessarily execution-equivalent;
 - denial of service remains possible within configured limits on constrained machines.
 
 ## Out of scope
 
 Runtime authorization, credential issuance, provider isolation, sandboxing, malicious installed
 Python packages, distributed coordination, and authentication of unsigned local evidence bundles.
+Phase 9 Contract v1 also does not implement external receipts, protected observation-state storage,
+or quarantine enforcement; those remain separate future controls.

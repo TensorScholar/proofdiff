@@ -20,7 +20,7 @@ Input validation and canonicalization
 
 ## Modules
 
-- `domain/models.py`: immutable release-assurance data structures and enums.
+- `domain/models.py`: immutable release-assurance data structures and enums.\n- `domain/assurance.py`: assurance-state, evidence-class, lifecycle, environment, and verifier-result models.
 - `engine/io.py`: bounded strict JSON/JSONL and optional safe YAML I/O; atomic writes.
 - `engine/canonical.py`: finite JSON normalization, digests, and secret-key helpers.
 - `engine/manifest.py`: manifest validation, snapshotting, and secret-value protection.
@@ -31,7 +31,7 @@ Input validation and canonicalization
 - `engine/replay.py`: invariant evaluation with no network or code execution.
 - `engine/comparison.py`: paired baseline/candidate classifications.
 - `engine/decision.py`: explicit PASS/REVIEW/BLOCK policy.
-- `engine/evidence.py`: scoped claims, provenance, closed-set checksums, and verification.
+- `engine/evidence.py`: scoped claims, provenance, closed-set checksums, and verification.\n- `engine/assurance.py`: Assurance Contract v1 loading, identity semantics, lifecycle checks, and environment equivalence.
 - `engine/pipeline.py`: application orchestration.
 - `cli/main.py`: exit-code-stable command-line shell.
 
@@ -61,6 +61,35 @@ Checksums do not authenticate the producer; use an external signature or build a
 Identical normalized inputs produce identical semantic digests, selections, replay results, and
 decisions. Evidence provenance contains generation time and platform metadata, so the entire bundle
 is not byte-identical across runs; the decision inputs and content digests remain inspectable.
+
+## Assurance contract boundary
+
+Phase 9 introduces a versioned **Evidence & Assurance Contract v1** without changing Phase 8B
+scientific state or execution semantics. The canonical contract is packaged at
+`proofdiff/assurance/contract-v1.json` and is structurally governed by checked-in JSON Schemas.
+
+The contract keeps three independent dimensions:
+
+- execution state: whether an attempt did not start, completed, hit an infrastructure error, or
+  timed out;
+- assurance state: `VALID`, `INVALID`, or `UNVERIFIABLE`;
+- product/benchmark outcome: existing `PASS`, `REVIEW`, or `BLOCK` semantics.
+
+A completed execution can therefore be integrity-valid while producing a `BLOCK` outcome.
+Assurance status is never a substitute for product or benchmark judgment.
+
+Identity definitions state what each identifier binds and what it cannot prove. In particular, Git
+object identities bind declared Git objects but do not by themselves prove which bytes a host
+executed. Environment equivalence is policy-based rather than a host fingerprint: platform,
+architecture, dependencies, runner class, sandbox policy, and critical environment are
+integrity-relevant; Python patch versions may be equivalent within a declared major/minor policy;
+hostname, timestamps, and temporary paths are informational.
+
+Lifecycle semantics are monotonic and versioned separately from Phase 8B observation state.
+`quarantined` and `released` are terminal for a given verifier result; later evidence requires a
+new verification result rather than mutation of the old one. P9-01 defines quarantine semantics
+only. It does not implement release enforcement, external attestation, protected observation state,
+or scientific execution.
 
 ## Compatibility contract for v0.1.x
 

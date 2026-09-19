@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/TensorScholar/proofdiff/schemas/assurance-verifier-result-v1.schema.json",
+  "title": "ProofDiff Independent Verifier Result v1",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "assurance_status",
+    "execution_state",
+    "lifecycle_state",
+    "input_bundle_identity",
+    "verifier_identity",
+    "subject_identities",
+    "evidence_completeness",
+    "verified_bindings",
+    "violations",
+    "unverifiable_reasons",
+    "environment_equivalence",
+    "quarantine"
+  ],
+  "properties": {
+    "schema_version": {"const": "proofdiff.assurance.verifier-result.v1"},
+    "assurance_status": {"enum": ["VALID", "INVALID", "UNVERIFIABLE"]},
+    "execution_state": {"enum": ["not_started", "completed", "infrastructure_error", "timeout"]},
+    "lifecycle_state": {"enum": ["prepared", "executed", "observed", "sealed", "verified", "quarantined", "released"]},
+    "outcome": {
+      "oneOf": [
+        {"enum": ["PASS", "REVIEW", "BLOCK"]},
+        {"type": "null"}
+      ]
+    },
+    "input_bundle_identity": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "verifier_identity": {"type": "string", "minLength": 1},
+    "subject_identities": {
+      "type": "object",
+      "additionalProperties": {"type": "string", "minLength": 1}
+    },
+    "evidence_completeness": {
+      "type": "object",
+      "required": ["essential_present", "essential_missing", "optional_missing", "unexpected"],
+      "additionalProperties": false,
+      "properties": {
+        "essential_present": {"type": "array", "items": {"type": "string"}},
+        "essential_missing": {"type": "array", "items": {"type": "string"}},
+        "optional_missing": {"type": "array", "items": {"type": "string"}},
+        "unexpected": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "verified_bindings": {"type": "array", "items": {"type": "string"}},
+    "violations": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
+    "unverifiable_reasons": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
+    "environment_equivalence": {
+      "type": "object",
+      "required": ["compatible", "incompatible_fields", "allowed_differences", "informational_differences"],
+      "additionalProperties": false,
+      "properties": {
+        "compatible": {"type": "boolean"},
+        "incompatible_fields": {"type": "array", "items": {"type": "string"}},
+        "allowed_differences": {"type": "array", "items": {"type": "string"}},
+        "informational_differences": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "quarantine": {
+      "type": "object",
+      "required": ["required", "reason_codes"],
+      "additionalProperties": false,
+      "properties": {
+        "required": {"type": "boolean"},
+        "reason_codes": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "required": ["code", "message", "evidence_ids"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {"type": "string", "minLength": 1},
+        "message": {"type": "string", "minLength": 1},
+        "evidence_ids": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

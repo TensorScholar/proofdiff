@@ -43,3 +43,33 @@ included so a reviewer can inspect what was actually evaluated.
 SHA-256 checksums detect mutation relative to the supplied checksum file. They do not identify the
 producer. GitHub artifact attestations, Sigstore, or another protected signing process should bind
 release evidence to a publisher identity.
+
+
+## Evidence & Assurance Contract v1
+
+The Phase 9 assurance contract classifies evidence independently from product outcome:
+
+- `ESSENTIAL`: absence makes the relevant assurance claim `UNVERIFIABLE`; tampering is `INVALID`.
+- `OPTIONAL`: absence has no automatic assurance effect; supplied optional evidence must still be
+  internally valid.
+- `DERIVED`: absence is `UNVERIFIABLE` only when a claim requires that derivation; contradiction
+  or tampering is `INVALID`.
+- `EXTERNAL_RECEIPT`: reserved for independently anchored receipts/attestations. P9-01 defines the
+  class but does not implement a receipt mechanism.
+
+The verifier-result model contains assurance status, execution state, optional product outcome,
+subject identities, evidence completeness, verified bindings, violations, unverifiable reasons,
+environment-equivalence results, verifier identity, input-bundle identity, and quarantine
+semantics. It intentionally contains no numerical trust score.
+
+### Integrity versus uncertainty
+
+`INVALID` means available authoritative evidence contradicts itself, declared identity does not
+match actual evidence, or supplied evidence is tampered.
+
+`UNVERIFIABLE` means the available evidence is insufficient to establish the requested claim
+without inventing certainty. Missing essential evidence and unsupported provenance belong here
+unless a narrower contract explicitly defines the absence itself as a violation.
+
+This distinction allows a benchmark result such as `BLOCK` to remain a valid, correctly observed
+result rather than being mislabeled an integrity failure.
