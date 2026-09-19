@@ -1,0 +1,31 @@
+{
+  "schema_version": "proofdiff.assurance.verifier-result.v1",
+  "assurance_status": "VALID",
+  "execution_state": "completed",
+  "lifecycle_state": "verified",
+  "outcome": "BLOCK",
+  "input_bundle_identity": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "verifier_identity": "proofdiff-independent-verifier-v1",
+  "subject_identities": {
+    "candidate": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "evidence_completeness": {
+    "essential_present": ["candidate-bytes"],
+    "essential_missing": [],
+    "optional_missing": ["external-receipt"],
+    "unexpected": []
+  },
+  "verified_bindings": ["candidate"],
+  "violations": [],
+  "unverifiable_reasons": [],
+  "environment_equivalence": {
+    "compatible": true,
+    "incompatible_fields": [],
+    "allowed_differences": ["python_runtime"],
+    "informational_differences": ["hostname"]
+  },
+  "quarantine": {
+    "required": false,
+    "reason_codes": []
+  }
+}
