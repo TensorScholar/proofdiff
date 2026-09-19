@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/TensorScholar/proofdiff/schemas/assurance-contract-v1.schema.json",
+  "title": "ProofDiff Evidence & Assurance Contract v1",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "contract_id",
+    "execution_states",
+    "assurance_states",
+    "outcome_states",
+    "identity_definitions",
+    "evidence_classes",
+    "environment_equivalence",
+    "lifecycle",
+    "quarantine",
+    "verifier_result",
+    "trust_boundaries"
+  ],
+  "properties": {
+    "schema_version": {"const": "proofdiff.assurance.contract.v1"},
+    "contract_id": {"const": "proofdiff.assurance.contract.v1"},
+    "execution_states": {
+      "type": "array",
+      "const": ["not_started", "completed", "infrastructure_error", "timeout"]
+    },
+    "assurance_states": {
+      "type": "array",
+      "const": ["VALID", "INVALID", "UNVERIFIABLE"]
+    },
+    "outcome_states": {
+      "type": "array",
+      "const": ["PASS", "REVIEW", "BLOCK"]
+    },
+    "identity_definitions": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"$ref": "#/$defs/identityDefinition"}
+    },
+    "evidence_classes": {
+      "type": "object",
+      "required": ["ESSENTIAL", "OPTIONAL", "DERIVED", "EXTERNAL_RECEIPT"],
+      "additionalProperties": false,
+      "properties": {
+        "ESSENTIAL": {"$ref": "#/$defs/evidenceClass"},
+        "OPTIONAL": {"$ref": "#/$defs/evidenceClass"},
+        "DERIVED": {"$ref": "#/$defs/evidenceClass"},
+        "EXTERNAL_RECEIPT": {"$ref": "#/$defs/evidenceClass"}
+      }
+    },
+    "environment_equivalence": {
+      "type": "object",
+      "required": ["fields"],
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {"$ref": "#/$defs/environmentField"}
+        }
+      }
+    },
+    "lifecycle": {
+      "type": "object",
+      "required": ["states", "transitions", "monotonic_states", "terminal_states"],
+      "additionalProperties": false,
+      "properties": {
+        "states": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"enum": ["prepared", "executed", "observed", "sealed", "verified", "quarantined", "released"]}
+        },
+        "transitions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["from", "to"],
+            "additionalProperties": false,
+            "properties": {
+              "from": {"enum": ["prepared", "executed", "observed", "sealed", "verified"]},
+              "to": {"enum": ["executed", "observed", "sealed", "verified", "quarantined", "released"]}
+            }
+          }
+        },
+        "monotonic_states": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"enum": ["prepared", "executed", "observed", "sealed", "verified", "quarantined", "released"]}
+        },
+        "terminal_states": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"enum": ["quarantined", "released"]}
+        }
+      }
+    },
+    "quarantine": {
+      "type": "object",
+      "required": ["VALID", "INVALID", "UNVERIFIABLE"],
+      "additionalProperties": false,
+      "properties": {
+        "VALID": {"$ref": "#/$defs/quarantineRule"},
+        "INVALID": {"$ref": "#/$defs/quarantineRule"},
+        "UNVERIFIABLE": {"$ref": "#/$defs/quarantineRule"}
+      }
+    },
+    "verifier_result": {
+      "type": "object",
+      "required": ["schema_version", "numeric_trust_score"],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {"const": "proofdiff.assurance.verifier-result.v1"},
+        "numeric_trust_score": {"const": false}
+      }
+    },
+    "trust_boundaries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "minLength": 1}
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "identityDefinition": {
+      "type": "object",
+      "required": [
+        "type",
+        "canonical_encoding",
+        "requirement",
+        "binding_semantics",
+        "established_by",
+        "on_missing",
+        "on_mismatch"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"type": "string", "minLength": 1},
+        "canonical_encoding": {
+          "enum": ["repository_slug", "git_oid", "sha256", "opaque_id", "contract_id", "version"]
+        },
+        "requirement": {"enum": ["REQUIRED", "CONDITIONAL", "OPTIONAL"]},
+        "condition": {"type": "string", "minLength": 1},
+        "binding_semantics": {"type": "string", "minLength": 1},
+        "established_by": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "on_missing": {"enum": ["INVALID", "UNVERIFIABLE", "NOT_APPLICABLE"]},
+        "on_mismatch": {"enum": ["INVALID", "UNVERIFIABLE", "NOT_APPLICABLE"]}
+      }
+    },
+    "evidenceClass": {
+      "type": "object",
+      "required": ["missing", "tampered"],
+      "additionalProperties": false,
+      "properties": {
+        "missing": {"enum": ["NO_EFFECT", "INVALID", "UNVERIFIABLE", "UNVERIFIABLE_IF_CLAIM_REQUIRES"]},
+        "tampered": {"enum": ["INVALID", "INVALID_IF_PRESENT"]}
+      }
+    },
+    "environmentField": {
+      "type": "object",
+      "required": ["classification", "equivalence"],
+      "additionalProperties": false,
+      "properties": {
+        "classification": {"enum": ["REQUIRED_EQUAL", "ALLOWED_EQUIVALENT", "INFORMATIONAL"]},
+        "equivalence": {"enum": ["exact", "same_major_minor", "informational"]}
+      }
+    },
+    "quarantineRule": {
+      "type": "object",
+      "required": ["quarantine_required", "normal_consumption_eligible"],
+      "additionalProperties": false,
+      "properties": {
+        "quarantine_required": {"type": "boolean"},
+        "normal_consumption_eligible": {"type": "boolean"},
+        "unsupported_path_requires_explicit_handling": {"type": "boolean"}
+      }
+    }
+  }
+}
