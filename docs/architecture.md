@@ -71,8 +71,9 @@ intentional and documented.
 ### Runtime and platform
 
 - Supported CPython versions are 3.11, 3.12, 3.13, and 3.14.
-- The release-blocking public CI matrix is Linux. macOS and Windows may work, but they are not a
-  compatibility guarantee until equivalent CI coverage exists.
+- The release-blocking CI matrix covers CPython 3.11–3.14 on the general self-hosted macOS ARM64
+  runner pool. The canonical release build additionally reruns validation on GitHub-hosted Ubuntu
+  with CPython 3.13. Windows is not a compatibility guarantee until equivalent CI coverage exists.
 - YAML input is an optional capability exposed through the `proofdiff[yaml]` extra; JSON-only use
   has no mandatory runtime dependency.
 - The canonical distribution channel for the `0.1.x` line is GitHub Releases. PyPI is not part of
@@ -118,6 +119,50 @@ notes.
 
 Benchmark values, report prose, internal module layout, implementation details, and ordering of
 non-contractual diagnostic text are not compatibility guarantees.
+
+## Canonical repository and engineering state
+
+GitHub is the canonical integration source for ProofDiff. The canonical repository is
+`TensorScholar/proofdiff`, and the live `refs/heads/main` ref is authoritative. Local repositories
+are mirrors only and must not be treated as independent sources of repository truth.
+
+The Phase 9.0 state audit began from canonical `main`
+`19bba68f815b6ce8cc807d872b2e23ef465b1937` (tree
+`02917ac0843f6021962c071c41deedc1f4a97872`), whose latest completed engineering merge was PR
+#36, `phase8b: transport-only D2a refreeze validation`. Documentation-only canonicalization may
+advance `main`; the live branch ref remains authoritative rather than this historical state-capture
+SHA.
+
+Phase 8B pre-observation engineering is present on canonical `main`, including D2a/D2b workflows,
+execution-host and host-binding validation, D2a authorization and observation validation, D2b
+scoring validation, replacement security acceptance, sandbox validation, SAST validation, and
+corresponding tests. This is engineering readiness, not scientific validation or experimental
+success.
+
+The canonical scientific state remains pre-observation:
+
+- `authorization_status = draft`;
+- `d2_execution_authorized = false`;
+- `authorization_phrase = NOT_AUTHORIZED`;
+- `observation_status = unobserved`;
+- `historical_candidate_invocation_count = 0`;
+- `attempt_history = []`;
+- no D2a observation lock or durable invocation-start marker exists;
+- no candidate-output or empirical D2 evidence is recorded;
+- D2b scientific execution remains blocked on a sealed D2a observation.
+
+Historical D2a transport failures occurred before the observation boundary and did not create an
+observation lock, durable invocation-start marker, candidate invocation, candidate output, or
+empirical D2 result.
+
+General engineering CI uses the general self-hosted macOS ARM64 runner pool, including
+`proofdiff-mac`. Scientific D2 execution is isolated behind the dedicated `proofdiff-d2` routing
+contract used by `proofdiff-d2-mac`; general engineering and Phase 9 engineering must not use that
+runner.
+
+The next engineering phase is the **Phase 9.0 Implementation Reality Audit**, which compares actual
+implementation and enforcement with the research protocol. This state record does not authorize
+Phase 9 implementation or any D2 scientific execution.
 
 ## Extension policy
 
