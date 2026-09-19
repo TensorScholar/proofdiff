@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 from proofdiff.domain.models import DecisionStatus
@@ -9,33 +9,33 @@ from proofdiff.domain.models import DecisionStatus
 JSON = dict[str, Any]
 
 
-class ExecutionState(str, Enum):
+class ExecutionState(StrEnum):
     NOT_STARTED = "not_started"
     COMPLETED = "completed"
     INFRASTRUCTURE_ERROR = "infrastructure_error"
     TIMEOUT = "timeout"
 
 
-class AssuranceStatus(str, Enum):
+class AssuranceStatus(StrEnum):
     VALID = "VALID"
     INVALID = "INVALID"
     UNVERIFIABLE = "UNVERIFIABLE"
 
 
-class EvidenceClass(str, Enum):
+class EvidenceClass(StrEnum):
     ESSENTIAL = "ESSENTIAL"
     OPTIONAL = "OPTIONAL"
     DERIVED = "DERIVED"
     EXTERNAL_RECEIPT = "EXTERNAL_RECEIPT"
 
 
-class EnvironmentFieldPolicy(str, Enum):
+class EnvironmentFieldPolicy(StrEnum):
     REQUIRED_EQUAL = "REQUIRED_EQUAL"
     ALLOWED_EQUIVALENT = "ALLOWED_EQUIVALENT"
     INFORMATIONAL = "INFORMATIONAL"
 
 
-class LifecycleState(str, Enum):
+class LifecycleState(StrEnum):
     PREPARED = "prepared"
     EXECUTED = "executed"
     OBSERVED = "observed"
@@ -45,7 +45,7 @@ class LifecycleState(str, Enum):
     RELEASED = "released"
 
 
-class IdentityRequirement(str, Enum):
+class IdentityRequirement(StrEnum):
     REQUIRED = "REQUIRED"
     CONDITIONAL = "CONDITIONAL"
     OPTIONAL = "OPTIONAL"
