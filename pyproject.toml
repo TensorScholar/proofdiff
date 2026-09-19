@@ -54,7 +54,7 @@ version = {attr = "proofdiff._version.__version__"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-proofdiff = ["py.typed"]
+proofdiff = ["py.typed", "assurance/*.json"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers --strict-config"
