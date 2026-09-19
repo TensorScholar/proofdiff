@@ -71,8 +71,9 @@ intentional and documented.
 ### Runtime and platform
 
 - Supported CPython versions are 3.11, 3.12, 3.13, and 3.14.
-- The release-blocking public CI matrix is Linux. macOS and Windows may work, but they are not a
-  compatibility guarantee until equivalent CI coverage exists.
+- The release-blocking CI matrix covers CPython 3.11–3.14 on the general self-hosted macOS ARM64
+  runner pool. The canonical release build additionally reruns validation on GitHub-hosted Ubuntu
+  with CPython 3.13. Windows is not a compatibility guarantee until equivalent CI coverage exists.
 - YAML input is an optional capability exposed through the `proofdiff[yaml]` extra; JSON-only use
   has no mandatory runtime dependency.
 - The canonical distribution channel for the `0.1.x` line is GitHub Releases. PyPI is not part of
