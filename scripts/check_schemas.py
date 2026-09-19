@@ -40,6 +40,14 @@ def main() -> int:
     validate("contract.schema.json", sorted((example / "contracts").glob("*.json")))
     validate("trace.schema.json", sorted((example / "traces").glob("*.jsonl")), jsonl=True)
     validate("policy.schema.json", [example / "policy.json"])
+    validate(
+        "assurance-contract-v1.schema.json",
+        [ROOT / "src" / "proofdiff" / "assurance" / "contract-v1.json"],
+    )
+    validate(
+        "assurance-verifier-result-v1.schema.json",
+        [ROOT / "tests" / "fixtures" / "assurance-verifier-result-v1.json"],
+    )
     print("Schema validation passed")
     return 0
 
