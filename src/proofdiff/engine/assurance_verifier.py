@@ -126,7 +126,8 @@ def verify_assurance_package(manifest_path: str | Path, evidence_root: str | Pat
             unverifiable.append(
                 _finding(
                     "OUTCOME_SEMANTICS_NOT_RECONSTRUCTED",
-                    "current assurance input does not contain the raw traces needed to independently reconstruct outcome semantics",
+                    "current assurance input does not contain the raw traces needed to independently "
+                    "reconstruct outcome semantics",
                 )
             )
 
