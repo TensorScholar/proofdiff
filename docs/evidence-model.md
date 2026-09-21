@@ -101,3 +101,18 @@ The verifier distinguishes contradiction from absence:
 
 P9-02 does not implement external receipts, signing, protected observation state, release
 quarantine enforcement, or any D2 execution.
+
+
+### Identity-binding rule
+
+P9-02 distinguishes a syntactically valid identity declaration from a verified binding. Declaring a
+repository, source revision/tree, candidate, workflow, evaluator, scorer, or execution-attempt
+identity is insufficient by itself. At least one digest-valid evidence object must carry the same
+binding before that identity can contribute to a `VALID` assurance result. Conflicting bindings in
+digest-valid evidence are `INVALID`; a declared identity with no supporting digest-valid binding is
+`UNVERIFIABLE`.
+
+The independently recomputed evidence-bundle identity is defined over the assurance input manifest
+plus the actual evidence inventory/digests. A producer-supplied `evidence_bundle` declaration is
+excluded from that digest calculation to avoid self-reference, then compared against the recomputed
+identity when present.
