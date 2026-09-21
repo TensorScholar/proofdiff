@@ -206,9 +206,7 @@ def verify_assurance_package(manifest_path: str | Path, evidence_root: str | Pat
             violations.append(_finding("INVALID_DECLARED_DIGEST", "declared sha256 is malformed", evidence_id))
             continue
         if not isinstance(required_for_claim, bool):
-            violations.append(
-                _finding("INVALID_REQUIRED_FOR_CLAIM", "required_for_claim must be boolean", evidence_id)
-            )
+            violations.append(_finding("INVALID_REQUIRED_FOR_CLAIM", "required_for_claim must be boolean", evidence_id))
             continue
         if not isinstance(bindings, dict):
             violations.append(_finding("INVALID_EVIDENCE_BINDINGS", "bindings must be an object", evidence_id))
@@ -291,7 +289,9 @@ def verify_assurance_package(manifest_path: str | Path, evidence_root: str | Pat
     declared_bundle = identities.get("evidence_bundle")
     if declared_bundle is not None and declared_bundle != bundle_identity:
         violations.append(
-            _finding("EVIDENCE_BUNDLE_IDENTITY_MISMATCH", "declared evidence_bundle identity is not the recomputed bundle")
+            _finding(
+                "EVIDENCE_BUNDLE_IDENTITY_MISMATCH", "declared evidence_bundle identity is not the recomputed bundle"
+            )
         )
 
     declared_contract = identities.get("protocol_contract")
@@ -302,7 +302,9 @@ def verify_assurance_package(manifest_path: str | Path, evidence_root: str | Pat
 
     declared_verifier = identities.get("verifier")
     if declared_verifier is not None and declared_verifier != VERIFIER_IDENTITY:
-        violations.append(_finding("VERIFIER_IDENTITY_MISMATCH", "declared verifier identity does not match this verifier"))
+        violations.append(
+            _finding("VERIFIER_IDENTITY_MISMATCH", "declared verifier identity does not match this verifier")
+        )
 
     expected_environment = manifest.get("expected_environment")
     observed_environment = manifest.get("observed_environment")
