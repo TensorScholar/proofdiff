@@ -196,7 +196,6 @@ def test_candidate_binding_mismatch_is_invalid(tmp_path: Path) -> None:
     assert "CROSS_OBJECT_IDENTITY_MISMATCH" in {item.code for item in result.violations}
 
 
-
 def test_declared_identity_without_digest_valid_binding_is_unverifiable(tmp_path: Path) -> None:
     candidate = "a" * 40
     manifest, root, _ = _write_case(
