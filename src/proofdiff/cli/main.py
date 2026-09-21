@@ -10,9 +10,9 @@ from proofdiff._version import __version__
 from proofdiff.domain.assurance import AssuranceStatus
 from proofdiff.domain.errors import ProofDiffError, VerificationError
 from proofdiff.domain.models import DecisionStatus
+from proofdiff.engine.assurance_verifier import verify_assurance_package
 from proofdiff.engine.contracts import load_contracts
 from proofdiff.engine.diff import compare_manifests
-from proofdiff.engine.assurance_verifier import verify_assurance_package
 from proofdiff.engine.evidence import verify_evidence_bundle
 from proofdiff.engine.io import load_object, write_json
 from proofdiff.engine.manifest import snapshot_manifest, unwrap_snapshot
