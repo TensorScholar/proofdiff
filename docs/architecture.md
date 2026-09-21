@@ -32,6 +32,7 @@ Input validation and canonicalization
 - `engine/comparison.py`: paired baseline/candidate classifications.
 - `engine/decision.py`: explicit PASS/REVIEW/BLOCK policy.
 - `engine/evidence.py`: scoped claims, provenance, closed-set checksums, and verification.\n- `engine/assurance.py`: Assurance Contract v1 loading, identity semantics, lifecycle checks, and environment equivalence.
+- `engine/assurance_verifier.py`: read-only independent evidence/binding verification; it does not import producer orchestration.
 - `engine/pipeline.py`: application orchestration.
 - `cli/main.py`: exit-code-stable command-line shell.
 
@@ -87,9 +88,18 @@ hostname, timestamps, and temporary paths are informational.
 
 Lifecycle semantics are monotonic and versioned separately from Phase 8B observation state.
 `quarantined` and `released` are terminal for a given verifier result; later evidence requires a
-new verification result rather than mutation of the old one. P9-01 defines quarantine semantics
-only. It does not implement release enforcement, external attestation, protected observation state,
-or scientific execution.
+new verification result rather than mutation of the old one.
+
+P9-02 adds a read-only independent verifier over a separately versioned assurance input. Its trust
+boundary is explicit: it may reuse canonical JSON, hashing, Assurance Contract parsing, immutable
+assurance models, and environment-equivalence rules, but it does not invoke
+`engine/pipeline.py`, producer evidence generation, replay orchestration, or the producer decision
+function. It recomputes evidence-byte digests and cross-object bindings from its own inputs. If the
+available package lacks the raw material required to reconstruct a claimed product outcome, the
+verifier reports `UNVERIFIABLE` rather than trusting `decision.json`.
+
+P9-01/P9-02 define quarantine requirements in verifier results only. They do not implement release
+enforcement, external attestation, protected observation state, or scientific execution.
 
 ## Compatibility contract for v0.1.x
 
