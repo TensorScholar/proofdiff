@@ -31,6 +31,34 @@ INPUT_SCHEMA_VERSION = "proofdiff.assurance.input.v1"
 VERIFIER_IDENTITY = "proofdiff-independent-verifier-v1"
 _SHA256_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 _SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+_TOP_LEVEL_KEYS = frozenset(
+    {
+        "schema_version",
+        "execution_state",
+        "lifecycle_state",
+        "prior_lifecycle_state",
+        "claimed_outcome",
+        "subject_identities",
+        "expected_environment",
+        "observed_environment",
+        "evidence",
+    }
+)
+_REQUIRED_TOP_LEVEL_KEYS = frozenset({"schema_version", "execution_state", "lifecycle_state", "evidence"})
+_EVIDENCE_KEYS = frozenset({"id", "path", "class", "sha256", "required_for_claim", "bindings"})
+_REQUIRED_EVIDENCE_KEYS = _EVIDENCE_KEYS
+_EVIDENCE_BOUND_IDENTITIES = frozenset(
+    {
+        "repository",
+        "source_revision",
+        "source_tree",
+        "candidate",
+        "workflow",
+        "evaluator",
+        "scorer",
+        "execution_attempt",
+    }
+)
 
 
 def _finding(code: str, message: str, *evidence_ids: str) -> VerifierFinding:
@@ -79,6 +107,23 @@ def verify_assurance_package(manifest_path: str | Path, evidence_root: str | Pat
     manifest = load_object(manifest_path)
     violations: list[VerifierFinding] = []
     unverifiable: list[VerifierFinding] = []
+
+    unknown_top_level = sorted(set(manifest) - _TOP_LEVEL_KEYS)
+    if unknown_top_level:
+        violations.append(
+            _finding(
+                "INPUT_SCHEMA_UNKNOWN_FIELD",
+                f"assurance input contains unsupported fields: {', '.join(unknown_top_level)}",
+            )
+        )
+    missing_top_level = sorted(_REQUIRED_TOP_LEVEL_KEYS - set(manifest))
+    if missing_top_level:
+        violations.append(
+            _finding(
+                "INPUT_SCHEMA_REQUIRED_FIELD_MISSING",
+                f"assurance input is missing required fields: {', '.join(missing_top_level)}",
+            )
+        )
 
     if manifest.get("schema_version") != INPUT_SCHEMA_VERSION:
         violations.append(_finding("UNSUPPORTED_INPUT_SCHEMA", "unsupported assurance input schema_version"))
@@ -165,6 +210,8 @@ def verify_assurance_package(manifest_path: str | Path, evidence_root: str | Pat
     declared_paths: set[str] = set()
     declared_ids: set[str] = set()
     actual_digests: dict[str, dict[str, str]] = {}
+    observed_binding_values: dict[str, set[str]] = {}
+    valid_matching_binding_evidence: dict[str, set[str]] = {}
     essential_present: list[str] = []
     essential_missing: list[str] = []
     optional_missing: list[str] = []
@@ -174,6 +221,23 @@ def verify_assurance_package(manifest_path: str | Path, evidence_root: str | Pat
             violations.append(_finding("INVALID_EVIDENCE_DESCRIPTOR", "evidence entries must be objects"))
             continue
 
+        unknown_descriptor = sorted(set(raw) - _EVIDENCE_KEYS)
+        if unknown_descriptor:
+            violations.append(
+                _finding(
+                    "EVIDENCE_SCHEMA_UNKNOWN_FIELD",
+                    f"evidence descriptor contains unsupported fields: {', '.join(unknown_descriptor)}",
+                )
+            )
+        missing_descriptor = sorted(_REQUIRED_EVIDENCE_KEYS - set(raw))
+        if missing_descriptor:
+            violations.append(
+                _finding(
+                    "EVIDENCE_SCHEMA_REQUIRED_FIELD_MISSING",
+                    f"evidence descriptor is missing required fields: {', '.join(missing_descriptor)}",
+                )
+            )
+
         evidence_id = raw.get("id")
         relative = raw.get("path")
         class_raw = raw.get("class")
@@ -181,8 +245,8 @@ def verify_assurance_package(manifest_path: str | Path, evidence_root: str | Pat
         required_for_claim = raw.get("required_for_claim")
         bindings = raw.get("bindings")
 
-        if not isinstance(evidence_id, str) or not evidence_id:
-            violations.append(_finding("INVALID_EVIDENCE_ID", "evidence id must be non-empty text"))
+        if not isinstance(evidence_id, str) or not evidence_id or len(evidence_id) > 128:
+            violations.append(_finding("INVALID_EVIDENCE_ID", "evidence id must be 1-128 characters of text"))
             continue
         if evidence_id in declared_ids:
             violations.append(_finding("DUPLICATE_EVIDENCE_ID", f"duplicate evidence id: {evidence_id}", evidence_id))
@@ -239,9 +303,10 @@ def verify_assurance_package(manifest_path: str | Path, evidence_root: str | Pat
 
         actual_sha = _sha256_file(path)
         actual_digests[evidence_id] = {"path": relative, "sha256": actual_sha}
+        digest_matches = actual_sha == declared_sha
         if evidence_class is EvidenceClass.ESSENTIAL:
             essential_present.append(evidence_id)
-        if actual_sha != declared_sha:
+        if not digest_matches:
             violations.append(
                 _finding(
                     "EVIDENCE_DIGEST_MISMATCH",
@@ -261,6 +326,8 @@ def verify_assurance_package(manifest_path: str | Path, evidence_root: str | Pat
             except InputError as exc:
                 violations.append(_finding("INVALID_BINDING", str(exc), evidence_id))
                 continue
+            if digest_matches:
+                observed_binding_values.setdefault(binding_name, set()).add(binding_value)
             subject_value = identities.get(binding_name)
             if subject_value is not None and subject_value != binding_value:
                 violations.append(
@@ -270,6 +337,26 @@ def verify_assurance_package(manifest_path: str | Path, evidence_root: str | Pat
                         evidence_id,
                     )
                 )
+            elif digest_matches and subject_value == binding_value:
+                valid_matching_binding_evidence.setdefault(binding_name, set()).add(evidence_id)
+
+    for binding_name, values in sorted(observed_binding_values.items()):
+        if len(values) > 1:
+            violations.append(
+                _finding(
+                    "CROSS_OBJECT_IDENTITY_CONFLICT",
+                    f"digest-valid evidence contains conflicting bindings for {binding_name}",
+                )
+            )
+
+    for identity_name in sorted(_EVIDENCE_BOUND_IDENTITIES & set(identities)):
+        if not valid_matching_binding_evidence.get(identity_name):
+            unverifiable.append(
+                _finding(
+                    "IDENTITY_BINDING_EVIDENCE_MISSING",
+                    f"declared {identity_name} identity is not bound by digest-valid evidence",
+                )
+            )
 
     unexpected_paths = sorted(set(actual_files) - declared_paths)
     for relative in unexpected_paths:
@@ -282,10 +369,17 @@ def verify_assurance_package(manifest_path: str | Path, evidence_root: str | Pat
         unexpected=tuple(unexpected_paths),
     )
 
+    manifest_for_identity = dict(manifest)
+    manifest_identities = manifest_for_identity.get("subject_identities")
+    if isinstance(manifest_identities, dict):
+        identities_for_digest = dict(manifest_identities)
+        identities_for_digest.pop("evidence_bundle", None)
+        manifest_for_identity["subject_identities"] = identities_for_digest
+
     bundle_identity = digest(
         {
             "schema_version": INPUT_SCHEMA_VERSION,
-            "manifest": manifest,
+            "manifest": manifest_for_identity,
             "actual_evidence": {key: actual_digests[key] for key in sorted(actual_digests)},
         }
     )
