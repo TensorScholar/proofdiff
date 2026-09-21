@@ -73,3 +73,49 @@ unless a narrower contract explicitly defines the absence itself as a violation.
 
 This distinction allows a benchmark result such as `BLOCK` to remain a valid, correctly observed
 result rather than being mislabeled an integrity failure.
+
+
+## Independent assurance verification v1
+
+P9-02 adds a separate read-only verifier for the existing product evidence bundle.
+
+It does not trust `decision.json` as the source of truth. The verifier independently recomputes the
+bundle identity, checks the closed-set inventory and checksum manifest, validates cross-object
+content bindings, reconstructs comparison classifications, and reconstructs the final
+PASS/REVIEW/BLOCK status and summary from the included evidence.
+
+The verifier deliberately does not call the producer pipeline, producer decision function, or
+evidence writer to validate its own result. Shared code is limited to low-level JSON/JSONL parsing,
+canonical hashing, Assurance Contract v1 semantics, and immutable domain enums.
+
+The result remains scoped:
+
+- `VALID` means the supplied bundle is internally integrity-valid and its release decision is
+  independently supported by the evidence persisted in that bundle.
+- `INVALID` means supplied authoritative evidence contradicts observed bytes or other included
+  evidence.
+- `UNVERIFIABLE` means essential evidence is absent or unavailable.
+
+Current product bundles intentionally persist trace digests rather than raw traces. Verifier v1 can
+therefore validate the selected-ID trace-digest partition but does not claim to independently replay
+raw trace evaluation. It also does not authenticate the producer or prove which source bytes a host
+executed. External receipts/attestation and protected observation remain later Phase 9 work.
+
+The legacy command remains checksum-only:
+
+```text
+proofdiff verify --evidence PATH
+```
+
+Independent assurance is opt-in:
+
+```text
+proofdiff verify --evidence PATH --assurance
+```
+
+An optional previously anchored bundle identity can be supplied to detect cross-run substitution:
+
+```text
+proofdiff verify --evidence PATH --assurance \
+  --expected-bundle-identity sha256:...
+```
