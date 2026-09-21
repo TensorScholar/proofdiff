@@ -197,9 +197,12 @@ def verify_assurance_package(manifest_path: str | Path, evidence_root: str | Pat
             continue
         declared_paths.add(relative)
 
+        if not isinstance(class_raw, str):
+            violations.append(_finding("INVALID_EVIDENCE_CLASS", f"invalid evidence class: {class_raw!r}", evidence_id))
+            continue
         try:
             evidence_class = EvidenceClass(class_raw)
-        except (TypeError, ValueError):
+        except ValueError:
             violations.append(_finding("INVALID_EVIDENCE_CLASS", f"invalid evidence class: {class_raw!r}", evidence_id))
             continue
 
