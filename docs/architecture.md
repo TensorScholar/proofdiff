@@ -40,7 +40,7 @@ Input validation and canonicalization
 
 1. Domain models import no engine, CLI, or reporting modules.
 2. Deterministic engines do not perform network access.
-3. Filesystem effects are limited to I/O, pipeline, evidence, snapshot, and CLI boundaries.
+3. Filesystem effects are limited to I/O, pipeline, evidence, assurance-verifier, snapshot, and CLI boundaries.
 4. Decision logic consumes normalized domain values; it does not read files or invoke models.
 5. Reporting renders existing decisions; it cannot change decision status.
 6. Critical release decisions do not depend on an LLM judge.
