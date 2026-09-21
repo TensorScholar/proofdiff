@@ -75,6 +75,11 @@ def test_snapshot_diff_select_and_verify_commands(tmp_path: Path, capsys) -> Non
     assert main(["verify", "--evidence", str(evidence)]) == 0
     assert "Verified" in capsys.readouterr().out
 
+    assert main(["verify", "--evidence", str(evidence), "--assurance"]) == 0
+    assurance = json.loads(capsys.readouterr().out)
+    assert assurance["assurance_status"] == "VALID"
+    assert assurance["outcome"] == "BLOCK"
+
 
 def test_cli_prints_json_when_no_output_file(capsys) -> None:  # type: ignore[no-untyped-def]
     assert (

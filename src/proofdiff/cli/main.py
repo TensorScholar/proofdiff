@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 from proofdiff._version import __version__
+from proofdiff.domain.assurance import AssuranceStatus
 from proofdiff.domain.errors import ProofDiffError, VerificationError
 from proofdiff.domain.models import DecisionStatus
 from proofdiff.engine.contracts import load_contracts
@@ -16,6 +18,7 @@ from proofdiff.engine.io import load_object, write_json
 from proofdiff.engine.manifest import snapshot_manifest, unwrap_snapshot
 from proofdiff.engine.pipeline import CheckRequest, run_check
 from proofdiff.engine.selector import select_contracts
+from proofdiff.verifier import verify_assurance_bundle
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -56,6 +59,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     verify = sub.add_parser("verify", help="verify an evidence bundle checksum manifest")
     verify.add_argument("--evidence", required=True)
+    verify.add_argument("--assurance", action="store_true", help="run independent assurance verification")
+    verify.add_argument("--expected-bundle-identity")
 
     return parser
 
@@ -116,8 +121,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.out:
                 write_json(args.out, payload)
             else:
-                import json
-
                 print(json.dumps(payload, indent=2, sort_keys=True))
             return 0
         if args.command == "select":
@@ -127,8 +130,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.out:
                 write_json(args.out, payload)
             else:
-                import json
-
                 print(json.dumps(payload, indent=2, sort_keys=True))
             return 0
         if args.command == "check":
@@ -150,6 +151,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                 DecisionStatus.BLOCK: 2,
             }[outcome.decision.status]
         if args.command == "verify":
+            if args.assurance:
+                result = verify_assurance_bundle(
+                    args.evidence,
+                    expected_bundle_identity=args.expected_bundle_identity,
+                )
+                print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
+                return 0 if result.assurance_status is AssuranceStatus.VALID else 3
+            if args.expected_bundle_identity:
+                raise ProofDiffError("--expected-bundle-identity requires --assurance")
             verified = verify_evidence_bundle(args.evidence)
             print(f"Verified {len(verified)} evidence files")
             return 0

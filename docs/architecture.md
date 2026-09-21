@@ -32,6 +32,7 @@ Input validation and canonicalization
 - `engine/comparison.py`: paired baseline/candidate classifications.
 - `engine/decision.py`: explicit PASS/REVIEW/BLOCK policy.
 - `engine/evidence.py`: scoped claims, provenance, closed-set checksums, and verification.\n- `engine/assurance.py`: Assurance Contract v1 loading, identity semantics, lifecycle checks, and environment equivalence.
+- `verifier/core.py`: read-only independent bundle, binding, comparison, and decision-semantic verification.
 - `engine/pipeline.py`: application orchestration.
 - `cli/main.py`: exit-code-stable command-line shell.
 
@@ -90,6 +91,38 @@ Lifecycle semantics are monotonic and versioned separately from Phase 8B observa
 new verification result rather than mutation of the old one. P9-01 defines quarantine semantics
 only. It does not implement release enforcement, external attestation, protected observation state,
 or scientific execution.
+
+## Independent verifier boundary
+
+P9-02 adds a read-only verifier under `proofdiff.verifier`. It does not call
+`engine/pipeline.py`, `engine/decision.py`, or the evidence writer to establish its result.
+Shared dependencies are limited to low-level parsing, canonical hashing, Assurance Contract v1
+types/semantics, and immutable domain enums.
+
+For the current product evidence bundle, verifier v1 independently checks:
+
+- the fixed bundle inventory and actual file digests;
+- the checksum manifest against observed bytes;
+- manifest content digests against changeset/provenance bindings;
+- policy and selected-contract provenance digests;
+- the selected contract/result/comparison identifier closed set;
+- comparison classifications reconstructed from baseline/candidate result records;
+- trace-digest partition consistency with the selected set;
+- PASS/REVIEW/BLOCK status and decision summary reconstructed from the included derived evidence;
+- claims scope consistency;
+- an optional expected bundle identity for cross-run substitution detection.
+
+A `VALID` verifier result is deliberately scoped. It means the supplied product evidence bundle is
+internally integrity-valid and its release decision is independently reconstructable from the
+evidence included in that bundle. It does **not** prove producer authenticity, which source bytes a
+host executed, or replay raw traces that are intentionally not persisted in the product bundle.
+Those boundaries require later attestation/protected-observation work or additional evidence.
+`INVALID` means supplied authoritative evidence contradicts observed bytes or other included
+evidence. `UNVERIFIABLE` means essential evidence is absent or unavailable without inventing
+certainty.
+
+Legacy `proofdiff verify --evidence ...` retains checksum-only compatibility. Independent assurance
+is opt-in via `proofdiff verify --evidence ... --assurance`.
 
 ## Compatibility contract for v0.1.x
 
