@@ -194,3 +194,77 @@ def test_candidate_binding_mismatch_is_invalid(tmp_path: Path) -> None:
     result = verify_assurance_package(manifest, root)
     assert result.assurance_status is AssuranceStatus.INVALID
     assert "CROSS_OBJECT_IDENTITY_MISMATCH" in {item.code for item in result.violations}
+
+
+
+def test_declared_identity_without_digest_valid_binding_is_unverifiable(tmp_path: Path) -> None:
+    candidate = "a" * 40
+    manifest, root, _ = _write_case(
+        tmp_path,
+        subject_identities={"candidate": candidate},
+    )
+    result = verify_assurance_package(manifest, root)
+    assert result.assurance_status is AssuranceStatus.UNVERIFIABLE
+    assert "IDENTITY_BINDING_EVIDENCE_MISSING" in {item.code for item in result.unverifiable_reasons}
+
+
+def test_declared_identity_with_matching_binding_is_valid(tmp_path: Path) -> None:
+    candidate = "a" * 40
+    manifest, root, _ = _write_case(
+        tmp_path,
+        subject_identities={"candidate": candidate},
+        bindings={"candidate": candidate},
+    )
+    result = verify_assurance_package(manifest, root)
+    assert result.assurance_status is AssuranceStatus.VALID
+
+
+def test_conflicting_digest_valid_bindings_are_invalid(tmp_path: Path) -> None:
+    candidate_a = "a" * 40
+    candidate_b = "b" * 40
+    manifest_path, root, manifest = _write_case(
+        tmp_path,
+        bindings={"candidate": candidate_a},
+    )
+    second = b'{"second":true}\n'
+    (root / "second.json").write_bytes(second)
+    evidence = manifest["evidence"]
+    assert isinstance(evidence, list)
+    evidence.append(
+        {
+            "id": "second",
+            "path": "second.json",
+            "class": "ESSENTIAL",
+            "sha256": _sha256(second),
+            "required_for_claim": True,
+            "bindings": {"candidate": candidate_b},
+        }
+    )
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = verify_assurance_package(manifest_path, root)
+    assert result.assurance_status is AssuranceStatus.INVALID
+    assert "CROSS_OBJECT_IDENTITY_CONFLICT" in {item.code for item in result.violations}
+
+
+def test_unknown_top_level_field_is_invalid(tmp_path: Path) -> None:
+    manifest_path, root, manifest = _write_case(tmp_path)
+    manifest["unexpected"] = True
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = verify_assurance_package(manifest_path, root)
+    assert result.assurance_status is AssuranceStatus.INVALID
+    assert "INPUT_SCHEMA_UNKNOWN_FIELD" in {item.code for item in result.violations}
+
+
+def test_declared_bundle_identity_uses_non_self_referential_digest(tmp_path: Path) -> None:
+    manifest_path, root, manifest = _write_case(tmp_path)
+    first = verify_assurance_package(manifest_path, root)
+    identities = manifest.setdefault("subject_identities", {})
+    assert isinstance(identities, dict)
+    identities["evidence_bundle"] = first.input_bundle_identity
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    second = verify_assurance_package(manifest_path, root)
+    assert second.assurance_status is AssuranceStatus.VALID
+    assert second.input_bundle_identity == first.input_bundle_identity
