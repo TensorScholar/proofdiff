@@ -147,9 +147,7 @@ def _verify_checksums(
     bindings: list[str],
 ) -> None:
     if "checksums.txt" not in files:
-        unverifiable.append(
-            _finding("CHECKSUM_MANIFEST_MISSING", "checksums.txt is required", "checksums.txt")
-        )
+        unverifiable.append(_finding("CHECKSUM_MANIFEST_MISSING", "checksums.txt is required", "checksums.txt"))
         return
 
     try:
@@ -331,7 +329,11 @@ def _verify_trace_partition(
     for side in ("baseline", "candidate"):
         mapping = trace_digests.get(side)
         missing = trace_digests.get(f"missing_{side}")
-        if not isinstance(mapping, dict) or not isinstance(missing, list) or any(not isinstance(x, str) for x in missing):
+        if (
+            not isinstance(mapping, dict)
+            or not isinstance(missing, list)
+            or any(not isinstance(x, str) for x in missing)
+        ):
             valid = False
             continue
         if set(mapping) & set(missing) or set(mapping) | set(missing) != selected:
@@ -380,7 +382,9 @@ def _decision_from_evidence(
         or not isinstance(fallback, bool)
         or any(index >= len(changes) for index in uncovered)
     ):
-        violations.append(_finding("DECISION_INPUT_STRUCTURE_MALFORMED", "cannot independently evaluate decision inputs"))
+        violations.append(
+            _finding("DECISION_INPUT_STRUCTURE_MALFORMED", "cannot independently evaluate decision inputs")
+        )
         return None
 
     severities: list[str] = []
@@ -461,8 +465,18 @@ def _verify_semantics(
     baseline_digest = digest(baseline)
     candidate_digest = digest(candidate)
     bindings_to_check = (
-        ("BASELINE_DIGEST_MISMATCH", baseline_digest, changeset.get("baseline_digest"), provenance.get("baseline_digest")),
-        ("CANDIDATE_DIGEST_MISMATCH", candidate_digest, changeset.get("candidate_digest"), provenance.get("candidate_digest")),
+        (
+            "BASELINE_DIGEST_MISMATCH",
+            baseline_digest,
+            changeset.get("baseline_digest"),
+            provenance.get("baseline_digest"),
+        ),
+        (
+            "CANDIDATE_DIGEST_MISMATCH",
+            candidate_digest,
+            changeset.get("candidate_digest"),
+            provenance.get("candidate_digest"),
+        ),
     )
     for code, expected, first, second in bindings_to_check:
         if first != expected or second != expected:
@@ -516,13 +530,19 @@ def _verify_semantics(
 
     if decision.get("status") != expected_status:
         violations.append(
-            _finding("DECISION_STATUS_MISMATCH", "decision status does not match independent reconstruction", "decision.json")
+            _finding(
+                "DECISION_STATUS_MISMATCH", "decision status does not match independent reconstruction", "decision.json"
+            )
         )
     else:
         _bind(bindings, "decision:independent-status-reconstruction")
     if decision.get("summary") != expected_summary:
         violations.append(
-            _finding("DECISION_SUMMARY_MISMATCH", "decision summary does not match independent reconstruction", "decision.json")
+            _finding(
+                "DECISION_SUMMARY_MISMATCH",
+                "decision summary does not match independent reconstruction",
+                "decision.json",
+            )
         )
     else:
         _bind(bindings, "decision:independent-summary-reconstruction")
@@ -542,14 +562,18 @@ def _verify_semantics(
         or claims.get("scope") != expected_scope
         or claims.get("evidence") != list(CLAIM_EVIDENCE_FILES)
     ):
-        violations.append(_finding("CLAIMS_BINDING_MISMATCH", "claims do not bind to reconstructed evidence", "claims.json"))
+        violations.append(
+            _finding("CLAIMS_BINDING_MISMATCH", "claims do not bind to reconstructed evidence", "claims.json")
+        )
     else:
         _bind(bindings, "claims:decision-scope")
 
     try:
         return DecisionStatus(str(decision.get("status")))
     except ValueError:
-        violations.append(_finding("DECISION_STATUS_MALFORMED", "decision contains an unsupported outcome", "decision.json"))
+        violations.append(
+            _finding("DECISION_STATUS_MALFORMED", "decision contains an unsupported outcome", "decision.json")
+        )
         return None
 
 
@@ -576,8 +600,7 @@ def verify_assurance_bundle(
     missing = sorted(BUNDLE_FILES_V1 - files)
     unexpected = sorted(files - BUNDLE_FILES_V1)
     violations.extend(
-        _finding("UNEXPECTED_EVIDENCE_OBJECT", f"unexpected evidence object: {name}", name)
-        for name in unexpected
+        _finding("UNEXPECTED_EVIDENCE_OBJECT", f"unexpected evidence object: {name}", name) for name in unexpected
     )
 
     if available:
