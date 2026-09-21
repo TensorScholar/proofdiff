@@ -1,0 +1,20 @@
+{
+  "schema_version": "proofdiff.assurance.input.v1",
+  "execution_state": "not_started",
+  "lifecycle_state": "prepared",
+  "prior_lifecycle_state": null,
+  "claimed_outcome": null,
+  "subject_identities": {
+    "repository": "TensorScholar/proofdiff"
+  },
+  "evidence": [
+    {
+      "id": "manifest",
+      "path": "manifest.json",
+      "class": "ESSENTIAL",
+      "sha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "required_for_claim": true,
+      "bindings": {}
+    }
+  ]
+}

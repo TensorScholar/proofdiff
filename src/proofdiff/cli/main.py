@@ -7,8 +7,10 @@ from pathlib import Path
 from typing import Any
 
 from proofdiff._version import __version__
+from proofdiff.domain.assurance import AssuranceStatus
 from proofdiff.domain.errors import ProofDiffError, VerificationError
 from proofdiff.domain.models import DecisionStatus
+from proofdiff.engine.assurance_verifier import verify_assurance_package
 from proofdiff.engine.contracts import load_contracts
 from proofdiff.engine.diff import compare_manifests
 from proofdiff.engine.evidence import verify_evidence_bundle
@@ -56,6 +58,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     verify = sub.add_parser("verify", help="verify an evidence bundle checksum manifest")
     verify.add_argument("--evidence", required=True)
+
+    verify_assurance = sub.add_parser(
+        "verify-assurance",
+        help="independently verify an Assurance Contract v1 evidence package",
+    )
+    verify_assurance.add_argument("--manifest", required=True)
+    verify_assurance.add_argument("--evidence-root", required=True)
 
     return parser
 
@@ -153,6 +162,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             verified = verify_evidence_bundle(args.evidence)
             print(f"Verified {len(verified)} evidence files")
             return 0
+        if args.command == "verify-assurance":
+            import json
+
+            result = verify_assurance_package(args.manifest, args.evidence_root)
+            print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
+            return 0 if result.assurance_status is AssuranceStatus.VALID else 3
     except VerificationError as exc:
         print(f"ProofDiff verification error: {exc}", file=sys.stderr)
         return 3

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/TensorScholar/proofdiff/schemas/assurance-input-v1.schema.json",
+  "title": "ProofDiff Independent Assurance Input v1",
+  "type": "object",
+  "required": ["schema_version", "execution_state", "lifecycle_state", "evidence"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "proofdiff.assurance.input.v1"},
+    "execution_state": {
+      "enum": ["not_started", "completed", "infrastructure_error", "timeout"]
+    },
+    "lifecycle_state": {
+      "enum": ["prepared", "executed", "observed", "sealed", "verified", "quarantined", "released"]
+    },
+    "prior_lifecycle_state": {
+      "oneOf": [
+        {"enum": ["prepared", "executed", "observed", "sealed", "verified", "quarantined", "released"]},
+        {"type": "null"}
+      ]
+    },
+    "claimed_outcome": {
+      "oneOf": [
+        {"enum": ["PASS", "REVIEW", "BLOCK"]},
+        {"type": "null"}
+      ]
+    },
+    "subject_identities": {
+      "type": "object",
+      "additionalProperties": {"type": "string", "minLength": 1}
+    },
+    "expected_environment": {"type": "object"},
+    "observed_environment": {"type": "object"},
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "path", "class", "sha256", "required_for_claim", "bindings"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "minLength": 1, "maxLength": 128},
+          "path": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+          },
+          "class": {
+            "enum": ["ESSENTIAL", "OPTIONAL", "DERIVED", "EXTERNAL_RECEIPT"]
+          },
+          "sha256": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+          "required_for_claim": {"type": "boolean"},
+          "bindings": {
+            "type": "object",
+            "additionalProperties": {"type": "string", "minLength": 1}
+          }
+        }
+      }
+    }
+  }
+}

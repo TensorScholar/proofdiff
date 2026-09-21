@@ -45,6 +45,10 @@ def main() -> int:
         [ROOT / "src" / "proofdiff" / "assurance" / "contract-v1.json"],
     )
     validate(
+        "assurance-input-v1.schema.json",
+        [ROOT / "tests" / "fixtures" / "assurance-input-v1.json"],
+    )
+    validate(
         "assurance-verifier-result-v1.schema.json",
         [ROOT / "tests" / "fixtures" / "assurance-verifier-result-v1.json"],
     )

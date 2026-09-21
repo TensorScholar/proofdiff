@@ -73,3 +73,46 @@ unless a narrower contract explicitly defines the absence itself as a violation.
 
 This distinction allows a benchmark result such as `BLOCK` to remain a valid, correctly observed
 result rather than being mislabeled an integrity failure.
+
+
+## Independent assurance verification
+
+P9-02 adds a separate, read-only assurance-verification surface. It consumes a versioned
+`proofdiff.assurance.input.v1` manifest plus a closed set of evidence files. The verifier recomputes
+content digests, bundle identity, subject bindings, execution-attempt consistency, lifecycle
+transitions, and environment equivalence without invoking `engine/pipeline.py`, the producer
+evidence writer, or the producer's final decision function.
+
+The legacy `proofdiff verify` command keeps its existing checksum/closed-set semantics.
+Independent assurance is opt-in through `proofdiff verify-assurance`.
+
+A supplied `PASS`, `REVIEW`, or `BLOCK` outcome is not automatically treated as independently
+verified. The current product evidence bundle stores trace digests rather than the raw traces
+required to reconstruct replay and decision semantics. When an assurance input asks the verifier
+to attest such an outcome without sufficient raw material, the verifier reports
+`UNVERIFIABLE` rather than importing producer decision logic or inventing certainty.
+
+The verifier distinguishes contradiction from absence:
+
+- mismatched bytes, digests, identities, bindings, lifecycle transitions, or required-equal
+  environment fields produce `INVALID`;
+- missing essential or claim-required evidence produces `UNVERIFIABLE`;
+- absent optional evidence has no automatic assurance effect.
+
+P9-02 does not implement external receipts, signing, protected observation state, release
+quarantine enforcement, or any D2 execution.
+
+
+### Identity-binding rule
+
+P9-02 distinguishes a syntactically valid identity declaration from a verified binding. Declaring a
+repository, source revision/tree, candidate, workflow, evaluator, scorer, or execution-attempt
+identity is insufficient by itself. At least one digest-valid evidence object must carry the same
+binding before that identity can contribute to a `VALID` assurance result. Conflicting bindings in
+digest-valid evidence are `INVALID`; a declared identity with no supporting digest-valid binding is
+`UNVERIFIABLE`.
+
+The independently recomputed evidence-bundle identity is defined over the assurance input manifest
+plus the actual evidence inventory/digests. A producer-supplied `evidence_bundle` declaration is
+excluded from that digest calculation to avoid self-reference, then compared against the recomputed
+identity when present.
