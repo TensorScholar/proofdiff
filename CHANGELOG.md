@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 — 2026-12-03
+
+- Adds Assurance Contract v1: canonical contract resource package, typed assurance models, contract semantic helpers, schema validation for contract and verifier-result documents, and a valid verifier-result fixture.
+- Records the assurance contract architecture boundary, evidence classes, result semantics, and trust boundaries in the documentation.
+- Migrates CI and conformance-example workflows from self-hosted macOS runners to GitHub-hosted `ubuntu-latest`.
+- Adds a PyPI Trusted Publishing `publish-pypi` job to the release workflow.
+
 ## 0.1.0 — 2026-09-02
 
 - Promotes the documented `0.1.x` CLI, exit-code, schema, evidence-bundle, and public Python compatibility contract to the first stable release line.
