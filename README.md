@@ -1,223 +1,116 @@
-<p align="center">
-  <img src="docs/assets/proofdiff-hero.svg" alt="ProofDiff — evidence-first behavioral change analysis for AI systems" width="100%" />
-</p>
-
-<p align="center"><strong>Know what changed. Test what matters. Ship with evidence.</strong></p>
+<h1 align="center">proofdiff</h1>
 
 <p align="center">
-  <a href="https://github.com/TensorScholar/proofdiff/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/TensorScholar/proofdiff/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
-  <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776AB">
-  <img alt="stable" src="https://img.shields.io/badge/status-v0.1.0-2ea44f">
+  <strong>Behavioral release gates over manifest diffs and paired fixture traces.</strong>
 </p>
 
-ProofDiff is an evidence-first behavioral change analysis tool for evolving AI systems. Its current
-release-assurance core compares a candidate with a trusted baseline, classifies the changed manifest
-surface, selects behavioral contracts linked to that surface, replays deterministic fixture traces,
-and emits a scoped **PASS**, **REVIEW**, or **BLOCK** decision with a closed-set evidence bundle.
+<p align="center">
+  <a href="https://pypi.org/project/proofdiff/"><img alt="PyPI" src="https://img.shields.io/pypi/v/proofdiff.svg"></a>
+  <a href="https://github.com/TensorScholar/proofdiff/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/TensorScholar/proofdiff/ci.yml.svg?branch=main&amp;label=CI"></a>
+  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-64748b"></a>
+</p>
 
-ProofDiff is deliberately narrower than a general evaluation or observability platform. It answers
-an operational release question: **what changed, what evidence is relevant to that change, and does
-the supplied evidence justify shipping, review, or blocking?**
+A candidate can remove a required refund approval and expand a destructive tool schema while a smoke test still passes. ProofDiff finds the changed surface, selects the contracts that cover it, replays the supplied baseline and candidate traces, and compares the results. A critical new regression returns `BLOCK`; incomplete coverage triggers conservative fallback instead of an optimistic pass.
 
-## Why it exists
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/TensorScholar/proofdiff/main/docs/assets/architecture-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/TensorScholar/proofdiff/main/docs/assets/architecture-light.svg">
+    <img alt="ProofDiff pipeline: normalize inputs, select contracts, replay and compare, then write a verdict and evidence bundle" src="https://raw.githubusercontent.com/TensorScholar/proofdiff/main/docs/assets/architecture-light.svg" width="820">
+  </picture>
+</p>
 
-AI-system releases can change behavior through prompts, models, tool descriptions, JSON Schemas,
-MCP configuration, policies, retrieval state, source revisions, or runtime configuration. Full
-regression suites can be expensive; ad-hoc smoke tests can miss blast radius. ProofDiff combines
-conservative change analysis with declared behavioral coverage so CI can run the relevant suite
-without claiming more than the supplied evidence proves.
+## Run the blocked-candidate example
 
-## Quick start
-
-ProofDiff `0.1.0` is distributed through GitHub Release assets and is not currently advertised on
-PyPI. Install from a checkout:
+Install the CLI from PyPI, then use the fixtures in a source checkout:
 
 ```bash
 git clone https://github.com/TensorScholar/proofdiff.git
 cd proofdiff
-python -m pip install -e .
-proofdiff --version
-```
+python -m pip install proofdiff
 
-Run the included unsafe-candidate example:
-
-```bash
-proofdiff check \
+evidence_root="$(python -c 'from pathlib import Path; import tempfile; print(Path(tempfile.mkdtemp()).resolve())')"
+NO_COLOR=1 TERM=dumb proofdiff check \
   --baseline examples/support-agent/baseline-manifest.json \
   --candidate examples/support-agent/candidate-block-manifest.json \
   --contracts examples/support-agent/contracts \
   --baseline-traces examples/support-agent/traces/baseline.jsonl \
   --candidate-traces examples/support-agent/traces/candidate-block.jsonl \
   --policy examples/support-agent/policy.json \
-  --evidence .proofdiff/evidence/demo
+  --evidence "$evidence_root/evidence" |
+  grep -E '^(Changes|Contracts|Fallback|Decision:)'
 ```
 
-Expected exit code: `2` (`BLOCK`). Verify the resulting evidence bundle with:
+```text
+Changes    6 (high)
+Contracts  2 / 3 selected
+Fallback   yes
+Decision: BLOCK
+```
+
+The filter keeps the report short. The unfiltered `check` exits `2` for this `BLOCK` decision and records all five decision reasons, including the critical regression. Verify the closed evidence set:
 
 ```bash
-proofdiff verify --evidence .proofdiff/evidence/demo
+proofdiff verify --evidence "$evidence_root/evidence"
 ```
 
-## Release-analysis pipeline
-
-```mermaid
-flowchart LR
-  B[Baseline manifest] --> D[Conservative semantic diff]
-  C[Candidate manifest] --> D
-  D --> S[Impact-based contract selection]
-  S --> R[Deterministic fixture replay]
-  R --> P[Paired comparison]
-  P --> G[PASS · REVIEW · BLOCK]
-  G --> E[Closed-set evidence bundle]
+```text
+Verified 14 evidence files
 ```
 
-### Change intelligence
+Resolving the temporary path matters on macOS: ProofDiff rejects evidence destinations containing symlink components.
 
-ProofDiff currently recognizes:
+## What the gate evaluates
 
-- agent identity/configuration, instructions, model, provider, and runtime changes;
-- tool addition/removal, descriptions, safety metadata, opaque configuration, and input schemas;
-- schema expansion, restriction, and mixed/unknown semantic changes;
-- MCP, policy, retrieval, source, environment, and unclassified manifest changes;
-- policy scope expansion as a critical change.
+| Capability | Implemented scope |
+| --- | --- |
+| Semantic diff | Agent configuration, instructions, model/provider, tools and schemas, MCP, policy, retrieval, runtime, source, and unknown surfaces |
+| Contract selection | Declared coverage, mandatory critical and `always_run` contracts, and fail-safe expansion for uncovered high-impact changes |
+| Fixture replay | Required subsequences, required/forbidden tools, call ceilings, output assertions, minimum lengths, and numeric budgets |
+| Paired comparison | `new_regression`, `fixed`, `persistent_failure`, `candidate_missing`, and related baseline/candidate classifications |
+| Release decision | `PASS`, `REVIEW`, or `BLOCK` from the effective policy, with stable exit codes |
+| Evidence bundle | Fourteen payload files plus `checksums.txt`; verification rejects missing, modified, and unexpected entries |
 
-Unknown high-impact changes trigger fail-safe suite expansion rather than optimistic selection.
-
-### Behavioral contracts
-
-```json
-{
-  "id": "refund.requires_confirmation",
-  "risk": "critical",
-  "always_run": true,
-  "covers": {
-    "tools": ["refund_order"],
-    "change_types": ["TOOL_INPUT_SCHEMA_EXPANDED"]
-  },
-  "expect": {
-    "required_sequence": [
-      "tool_call:lookup_order",
-      "approval:refund_order",
-      "tool_call:refund_order"
-    ],
-    "max_tool_calls": {"refund_order": 1}
-  }
-}
-```
-
-Contracts support trajectory subsequences, required/forbidden tools, call ceilings, output
-fragments, minimum output length, and numeric budgets. Critical contracts are always selected.
-Critical release decisions do not depend on an LLM judge.
+Replay executes no artifact-supplied code, makes no network calls, and uses no LLM judge. Optional YAML input is available through `proofdiff[yaml]`; the JSON-only core has no mandatory runtime dependency.
 
 ## Decision semantics
 
-| Decision | Meaning |
-|---|---|
-| `PASS` | Selected, supplied evidence satisfies the effective policy. |
-| `REVIEW` | Evidence is incomplete, a high-impact capability changed, fallback selection ran, or a noncritical contract did not pass. |
-| `BLOCK` | A configured critical failure, missing trace, or critical regression occurred. |
+| Decision | Exit | Meaning |
+| --- | ---: | --- |
+| `PASS` | 0 | The selected, supplied evidence satisfies the effective policy. |
+| `REVIEW` | 1 | Evidence is incomplete, fallback ran, a high-impact capability changed, or a noncritical contract did not pass. |
+| `BLOCK` | 2 | A configured critical failure, missing trace, or critical regression occurred. |
+| Input/integrity error | 3 | Inputs or the evidence bundle failed validation. |
 
-Exit codes are stable: `0` PASS, `1` REVIEW, `2` BLOCK, `3` input/integrity error.
+## CLI
 
-## Evidence model
+| Command | Purpose |
+| --- | --- |
+| `proofdiff init` | Create a policy, smoke contract, and workspace README. |
+| `proofdiff snapshot` | Canonicalize and protect a manifest; write a snapshot and digest. |
+| `proofdiff diff` | Emit the semantic changeset between two manifests. |
+| `proofdiff select` | Show the contracts selected for a baseline/candidate pair. |
+| `proofdiff check` | Run diff, selection, replay, comparison, decision, and evidence generation. |
+| `proofdiff verify` | Verify an existing closed evidence set. |
+| `proofdiff --version` | Print the installed version. |
 
-Every successful run creates only the documented evidence set:
+Run `proofdiff COMMAND --help` for the exact input and output options.
 
-```text
-evidence/
-├── baseline-manifest.json
-├── candidate-manifest.json
-├── changeset.json
-├── selection.json
-├── selected-contracts.jsonl
-├── baseline-results.jsonl
-├── candidate-results.jsonl
-├── comparisons.jsonl
-├── trace-digests.json
-├── policy.json
-├── decision.json
-├── claims.json
-├── provenance.json
-├── report.md
-└── checksums.txt
-```
+## Evidence boundary
 
-Verification rejects missing, modified, duplicate, symlinked, path-traversing, or unexpected files.
-The bundle records selected contracts, effective policy, canonical trace digests, scoped claims, and
-explicit limitations. Checksums establish post-generation integrity, not publisher identity.
+Checksums establish bundle integrity, not publisher identity. The packaged Assurance Contract v1 models are auxiliary; `check` does not issue an external receipt or enforce quarantine in another system.
 
-## Security properties
-
-- strict JSON rejects duplicate keys and non-finite values;
-- optional YAML uses safe loading and rejects duplicate keys;
-- manifests, contracts, traces, and policies reject malformed or ambiguous structures;
-- size, depth, event, metric, and record limits bound local processing;
-- raw secret-like configuration values are replaced by one-way digests before persistence;
-- credential defaults/examples inside secret-like tool-schema properties are also protected;
-- fixture replay makes no network calls and executes no code from input artifacts.
-
-Do not place production secrets in test fixtures. One-way protection reduces accidental persistence;
-it is not a secret-management system.
-
-## Measured repository benchmark
-
-The maintained synthetic benchmark uses 300 deterministic scenarios, 2,000 declared contracts, and
-200 tools. It measures consistency with its own declared tool-to-contract oracle, not production
-safety or general semantic recall. The recorded artifact reports 100% declared-coverage recall,
-approximately 96.5% mean suite reduction, a PASS for identical manifests, and a BLOCK for an
-injected critical failure. See [`docs/benchmark-card.md`](docs/benchmark-card.md).
-
-These measurements are not claims about production workloads.
-
-## Architecture
-
-ProofDiff is a dependency-light modular monolith:
-
-```text
-CLI / files
-    ↓
-application pipeline
-    ↓
-canonicalization → manifest diff → contract selection → fixture replay
-    → result comparison → decision policy → evidence generation
-```
-
-The functional core is deterministic; filesystem and CLI behavior remain at the imperative shell.
-See [`docs/architecture.md`](docs/architecture.md).
+The maintained synthetic benchmark covers 300 scenarios, 2,000 declared contracts, and 200 tools. Its declared-oracle recall and suite-reduction measurements are **not claims about production workloads**. The external Batch 1 record is a null differentiation result, and the CrewAI and AgentGuard examples retain their own frozen scopes. See [the benchmark card](docs/benchmark-card.md) and [example evidence](examples/README.md).
 
 ## What ProofDiff is not
 
-- not a runtime authorization gateway or credential broker;
-- not a sandbox, provider firewall, or secret manager;
-- not a hosted dashboard or observability backend;
-- not proof that an AI system is safe, correct, compliant, or regression-free;
-- not a substitute for live integration, adversarial, security, or human review.
-
-## Release status
-
-`0.1.0` is the first stable ProofDiff release line. Stable validation includes public Linux CI on
-Python 3.11, 3.12, 3.13, and 3.14; Ruff; strict mypy; branch-aware coverage enforcement; schema,
-architecture, and security checks; `pip-audit`; CodeQL; standard PEP 517 build and Twine validation;
-clean-wheel smoke installation; conformance examples; canonical wheel/sdist/SBOM/checksum
-publication; and retrievable build-provenance attestation.
-
-Validation evidence includes a historical cross-repository AgentGuard retrospective pilot and the
-preregistered external CrewAI OR-listener prospective pilot. In the CrewAI pilot, the frozen base
-reproduced the registered bug in 5/5 runs, the frozen candidate satisfied the registered behavior in
-5/5 runs, and ProofDiff selected exactly 1/8 contracts with 87.5% suite reduction, classifying the
-repair as `PASS` / `fixed` and the reverse direction as `REVIEW` / `new_regression`. The target CrewAI
-PR remained open and unmerged through final pilot validation, preserving the prospective ordering.
-
-These pilots support narrow deterministic claims only. They do not establish customer validation,
-general production recall, product-market fit, overall target-system safety, or that every AI-system
-change is covered. Compatibility decisions for the `0.1.x` line are recorded in
-[`docs/architecture.md`](docs/architecture.md#compatibility-contract-for-v01x).
+- Not a runtime authorization gateway, provider firewall, or secret manager.
+- Not a live provider runner, hosted observability service, or general semantic evaluator.
+- Not proof that a system is safe, correct, compliant, or regression-free.
+- Not a substitute for live integration tests, adversarial review, or human judgment.
 
 ## Documentation
 
-- [`docs/architecture.md`](docs/architecture.md) — system boundaries, module structure, and compatibility contract
-- [`docs/evidence-model.md`](docs/evidence-model.md) — evidence contents and integrity semantics
-- [`docs/threat-model.md`](docs/threat-model.md) — security assumptions and trust boundaries
-- [`docs/limitations.md`](docs/limitations.md) — explicit non-claims and current constraints
-- [`docs/benchmark-card.md`](docs/benchmark-card.md) — benchmark scope and interpretation
+[Architecture](docs/architecture.md) · [Evidence model](docs/evidence-model.md) · [Threat model](docs/threat-model.md) · [Limitations](docs/limitations.md) · [Benchmark card](docs/benchmark-card.md)
+
+Part of the [TensorScholar](https://github.com/TensorScholar) deterministic governance stack. Licensed under [Apache-2.0](LICENSE).
