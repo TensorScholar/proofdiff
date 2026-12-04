@@ -118,4 +118,4 @@ Bundle checksums verify file integrity, not publisher identity, and `check` does
 - Not proof that a system is safe, correct, compliant, or regression-free.
 - Not a substitute for live integration tests, adversarial review, or human judgment.
 
-Part of the [TensorScholar](https://github.com/TensorScholar) stack. Licensed under [Apache-2.0](LICENSE).
+Licensed under [Apache-2.0](LICENSE).
