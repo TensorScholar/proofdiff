@@ -1,12 +1,14 @@
 # proofdiff
 
-Change-conditioned behavioral release gate that diffs agent manifests across models, prompts, tools,
-MCP, policy, retrieval, and runtime surfaces, selects implicated protected contracts (expanding
-conservatively on unknown impact), and replays paired traces offline with zero LLM judges. Emits a
-scoped `PASS` (exit `0`), `REVIEW` (exit `1`), or `BLOCK` (exit `2`) verdict with a closed evidence
-bundle verifiable offline.
+ProofDiff diffs agent manifests across models, prompts, tools, MCP, policy, retrieval, and runtime surfaces, then selects the protected contracts affected by that change (expanding conservatively when impact is unknown) and replays paired traces offline without LLM judges. It exits `0` (`PASS`), `1` (`REVIEW`), or `2` (`BLOCK`) and writes a checksummed evidence bundle you can verify offline.
 
-Case study: https://muhammad-atashi.pages.dev/work/proofdiff · Release: `v0.1.1` (Apache-2.0 · Python 3.11–3.14 · zero mandatory JSON deps)
+Case study: https://muhammad-atashi.pages.dev/work/proofdiff | Release: `v0.1.1` (Apache-2.0, Python 3.11–3.14, zero mandatory JSON deps)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/release-gate-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/release-gate-light.svg">
+  <img alt="ProofDiff release gate: manifest diffing, conservative contract selection, offline trace replay, and checksummed PASS/REVIEW/BLOCK bundle" src="assets/release-gate-light.svg" width="880">
+</picture>
 
 ## Verify
 
@@ -16,22 +18,13 @@ pytest
 make schemas && make release-check
 ```
 
-## Measured & Boundaries
+## Checks & What ProofDiff Is Not
 
-- **Validation suite:** `pytest` passes `250 passed` across unit, integration, property, and
-  release-metadata suites (branch coverage gate `>= 90%`; `make schemas` and `make release-check`
-  verify JSON schemas and distribution checks).
-- **Support-agent demo (`examples/support-agent/`):** Deterministic manifest diff selects `2/3`
-  contracts (`33.3%` reduction, fallback active), exits `2` (`BLOCK` on `refund.requires_confirmation`
-  regression), and writes a closed 14-file checksummed bundle (`proofdiff verify`).
-- **Maintained synthetic benchmark (`make benchmark`):** Seeded benchmark (`300` scenarios, `2,000`
-  contracts, `200` tools) records `96.52%` mean suite reduction and `1.0` declared-coverage recall
-  (by construction on the declared oracle).
-- **Not claimed:** Benchmark figures are not claims about production workloads; broader external
-  validity and independent third-party validation are not claimed (no independent party is named).
-- **Scope limit (What ProofDiff is not):** Bundle checksums verify file integrity, not publisher
-  identity; not a runtime authorization gateway, permission-policy differ, live provider runner,
-  observability platform, or proof of system safety or compliance.
+- **Test suite:** `pytest` passes `250 passed` across unit, integration, property, and release-metadata suites (branch coverage gate `>= 90%`; `make schemas` and `make release-check` validate schemas and distributions).
+- **Support-agent demo (`examples/support-agent/`):** Deterministic manifest diff selects `2/3` contracts (`33.3%` reduction, fallback active), exits `2` (`BLOCK` on `refund.requires_confirmation` regression), and writes a 14-file checksummed bundle (`proofdiff verify`).
+- **Synthetic benchmark (`make benchmark`):** Seeded benchmark (`300` scenarios, `2,000` contracts, `200` tools) records `96.52%` mean suite reduction and `1.0` declared-coverage recall (by construction on the declared oracle).
+
+What ProofDiff is not: benchmark figures are not claims about production workloads, and no external or third-party validation is claimed. Bundle checksums verify file integrity rather than publisher identity. ProofDiff is not a runtime authorization gateway, permission-policy differ, live provider runner, observability platform, or proof of safety or compliance.
 
 ## Layout
 
@@ -43,4 +36,4 @@ src/proofdiff/cli/        # CLI (init, snapshot, diff, select, check, verify) an
 tests/ · benchmarks/      # 250 pytest tests, examples/support-agent/, 300-scenario synthetic benchmark
 ```
 
-License: [Apache-2.0](LICENSE) · Docs: [architecture](docs/architecture.md) · [evidence model](docs/evidence-model.md) · [limitations](docs/limitations.md)
+License: [Apache-2.0](LICENSE) | Docs: [architecture](docs/architecture.md) · [evidence model](docs/evidence-model.md) · [limitations](docs/limitations.md)
