@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Rewrote the README as a concise engineering spec, removed the legacy stack footer, and refined docs copy.
+
 ## 0.1.1 — 2026-12-03
 
 - Adds Assurance Contract v1: canonical contract resource package, typed assurance models, contract semantic helpers, schema validation for contract and verifier-result documents, and a valid verifier-result fixture.

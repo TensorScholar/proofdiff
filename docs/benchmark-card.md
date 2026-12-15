@@ -20,8 +20,8 @@ production agent workloads.
 ## Recorded local result
 
 See `benchmarks/results.json`. On the recorded Linux / Python 3.13.5 run, direct coverage recall
-was 1.0 by construction, mean suite reduction was 96.52%, median selection latency was about
-approximately 1 ms, identical manifests produced PASS, and an injected critical failure produced BLOCK.
+was 1.0 by construction, mean suite reduction was 96.52%, median selection latency was about 1 ms,
+identical manifests produced PASS, and an injected critical failure produced BLOCK.
 
 ## Interpretation
 
